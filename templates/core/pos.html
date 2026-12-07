@@ -5,7 +5,7 @@
   <div class="crumb"><a href="{% url 'business_dashboard' business.slug %}">{{ business.name }}</a><span>/</span>Orders</div>
   <div class="app-heading"><div><h1>Orders &amp; POS</h1></div><div class="management-actions">{% if can_see_orders %}<a class="button button-light" href="#pos-recent-orders">Recent orders</a><a class="button button-light" href="{% url 'order_history' business.slug %}">Order history</a>{% endif %}</div></div>
   <div class="pos-layout">
-    <section class="pos-products"><div class="section-heading"><h2>Build an order</h2>{% if can_create and products %}<a class="quiet-link" href="#pos-current-order">Review current order</a>{% endif %}</div>
+    <section class="pos-products"><div class="section-heading"><h2>Build an order</h2></div>
       {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
       {% if can_create %}
       <form method="post" class="order-form" data-order-cart data-product-picker data-pos-cart>{% csrf_token %}
@@ -42,7 +42,10 @@
           <p class="field-hint">Prices and location-specific promotions are confirmed when you create the order.</p>
         </section>
         <label class="field order-note"><span>Order note (optional)</span><input name="note" value="{{ order_note }}" maxlength="500" placeholder="Anything the team should know"></label>
-        <button class="button button-dark form-submit" data-cart-submit name="action" value="checkout" {% if not products or voucher_code and not voucher_token %}disabled{% endif %}>Create order <span aria-hidden="true">↗</span></button>
+        <div class="pos-actions" data-pos-actions{% if not products %} hidden{% endif %}>
+          <a class="button button-light" href="#pos-current-order">Review order <span class="pos-count" data-pos-action-count hidden></span></a>
+          <button class="button button-dark form-submit" data-cart-submit name="action" value="checkout"{% if not products or voucher_code and not voucher_token %} disabled{% endif %}>Create order <span aria-hidden="true">↗</span></button>
+        </div>
       </form>
       {% else %}<div class="inline-empty">Your role does not include order creation.</div>{% endif %}
     </section>

@@ -240,12 +240,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const media = gsap.matchMedia();
   if (ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
   media.add("(prefers-reduced-motion: no-preference)", () => {
-    gsap.from(hero.querySelectorAll(".landing-hero-heading > *, .landing-hero-detail > *"), {
-      y: 12, opacity: .35, duration: .5, stagger: .05, ease: "power2.out",
-    });
-    gsap.from(hero.querySelector(".landing-product-figure"), {
-      y: 14, opacity: .7, duration: .65, ease: "power2.out",
-    });
+    if (!location.hash && window.scrollY < hero.offsetHeight) {
+      const intro = gsap.timeline({ defaults: { duration: .55, ease: "power2.out" } });
+      intro.from(hero.querySelectorAll("[data-hero-line]"), { y: 16, opacity: .65, stagger: .08 })
+        .from(hero.querySelector(".landing-hero-detail"), { y: 12, opacity: .75 }, 0.12)
+        .from(hero.querySelector(".landing-product-figure"), { y: 18, opacity: .84 }, 0.19);
+    }
     if (!ScrollTrigger) return;
     document.querySelectorAll(".reveal, [data-story-chapter]").forEach((section) => {
       gsap.from(section, {
@@ -254,6 +254,17 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
   });
+
+  const heroScene = hero.querySelector(".landing-scene");
+  if (heroScene && ScrollTrigger) {
+    media.add("(min-width: 900px) and (prefers-reduced-motion: no-preference)", () => {
+      gsap.to(heroScene, {
+        yPercent: 7,
+        ease: "none",
+        scrollTrigger: { trigger: heroScene.parentElement, start: "top bottom", end: "bottom top", scrub: true },
+      });
+    });
+  }
 
   const story = document.querySelector("[data-cinematic-story]");
   if (story && ScrollTrigger) {

@@ -20,6 +20,8 @@ async function checkWidths(page) {
   const browser = await browserType.launch(launch);
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.name));
     await page.goto(origin + "/register/");
     await page.locator("input[name=first_name]").fill("Browser verification");
     await page.locator("input[name=email]").fill("verification-" + engine + "@example.invalid");
@@ -64,10 +66,47 @@ async function checkWidths(page) {
     await page.goto(origin + fixture.root + "pos/");
     await page.getByRole("heading", {name: "Orders & POS"}).waitFor();
     await checkWidths(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const menu = page.locator("[data-business-menu] > summary");
+    await menu.focus();
+    await menu.press("Enter");
+    const nav = page.getByRole("navigation", { name: "Business navigation" });
+    const current = nav.getByRole("link", { name: "Orders & POS" });
+    assert.equal(await current.getAttribute("aria-current"), "page");
+    await current.press("Escape");
+    assert(await menu.evaluate(element => element === document.activeElement && !element.parentElement.open));
+    const createOrder = page.getByRole("button", { name: "Create order" });
+    const actions = page.locator("[data-pos-actions]");
+    const liveQueue = page.getByText("Live orders connected · queue synchronized", { exact: true });
+    await liveQueue.waitFor();
+    assert.equal(await actions.evaluate(element => getComputedStyle(element).position), "sticky");
+    assert(await actions.evaluate(element => element.getBoundingClientRect().bottom <= innerHeight));
+    assert(await createOrder.isDisabled(), "Empty order must be blocked.");
+    await page.getByLabel("Order location").selectOption({ label: "Main location" });
+    await page.getByText("Product options and prices are current.", { exact: true }).waitFor();
+    const search = page.getByRole("searchbox", { name: "Find a product" });
+    await search.fill("no matching product");
+    await page.getByText("No products match. Try another name or reset the filters.").waitFor();
+    await page.getByRole("button", { name: "Reset filters" }).click();
+    await page.getByRole("button", { name: "Increase quantity of Butter croissant" }).click();
+    await page.getByRole("link", { name: "Review order 1" }).click();
+    assert.equal(new URL(page.url()).hash, "#pos-current-order");
+    await page.getByText("1 × Butter croissant", { exact: true }).waitFor();
+    await createOrder.click();
+    await page.getByText(/Order [a-f0-9]+ created\./).waitFor();
+    await liveQueue.waitFor();
+    const order = page.locator("[data-order-id]").first();
+    await order.locator("[data-tender-section] > summary").click();
+    await order.getByLabel("Cash received (Rp)").fill("30000");
+    await order.getByRole("button", { name: "Record payment" }).click();
+    await liveQueue.waitFor();
+    await order.getByRole("link", { name: "Preview / Print receipt" }).click();
+    await page.waitForURL("**/receipt/");
     await page.goto(origin + fixture.root);
     await page.locator("main h1").first().waitFor();
     await checkWidths(page);
-    console.log(engine + " passed signup, resend, password recovery, merchant configuration and Management fit.");
+    assert.deepEqual(pageErrors, []);
+    console.log(engine + " passed signup recovery, merchant configuration, keyboard navigation, POS filtering, checkout, cash tender, receipt and Management fit.");
   } finally {
     await browser.close();
   }

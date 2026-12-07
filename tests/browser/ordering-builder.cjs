@@ -231,6 +231,7 @@ async function png(page, color) {
     await updated();
     await css(frame,".store-product","flexDirection","row");
     await css(frame,".store-product","borderTopStyle","none");
+    await css(frame,".store-product-detail summary","borderTopLeftRadius","10px");
 
     await section("Menu presentation").click();
     const products = owner.getByRole("region",{name:"Products",exact:true});
@@ -405,7 +406,10 @@ async function png(page, color) {
       const coffee = page.locator(".store-product").filter({has:page.getByRole("heading",{name:"Filter coffee",exact:true})});
       await coffee.getByText("View product",{exact:true}).click();
       await coffee.getByRole("button",{name:"Add to order",exact:true}).click();
-      await page.getByRole("link",{name:/Review your order · 1/}).click();
+      const cartLink = page.locator(".store-header").getByRole("link",{name:/Your order · 1/});
+      await cartLink.waitFor();
+      assert.equal(await cartLink.evaluate(link => getComputedStyle(link.closest("header")).position),"sticky");
+      await cartLink.click();
       await theme(page,"background",palette.background);
       await waitText(page,"[data-store-connection]",/Menu synchronized|Menu prices/);
       await page.getByRole("button",{name:"Place order",exact:true}).click();

@@ -17,6 +17,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const draft = picker.querySelector("[data-pos-draft]");
     const cartCount = picker.querySelector("[data-cart-count]");
     const cartTotal = picker.querySelector("[data-cart-total]");
+    const posActions = picker.querySelector("[data-pos-actions]");
+    const actionCount = picker.querySelector("[data-pos-action-count]");
     if ((!products.length && !useConfigurations) || !search || !category) return;
 
     const voucher = picker.querySelector("[data-pos-voucher]");
@@ -88,6 +90,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (useConfigurations) {
         if (cartCount) cartCount.textContent = String(count);
         if (cartTotal) cartTotal.textContent = invalid ? "—" : currency.format(token?.value ? voucher.dataset.total : total);
+        actionCount.hidden = count === 0;
+        actionCount.textContent = String(count);
         if (draft) draft.hidden = !invalid;
       }
       selectedLines?.replaceChildren(fragment);
@@ -165,6 +169,7 @@ document.addEventListener("DOMContentLoaded", () => {
         picker.querySelector("[data-ordering-controls]").hidden = products.length === 0;
         picker.querySelector("[data-pos-empty]").hidden = products.length !== 0;
         picker.querySelector("[data-pos-summary]").hidden = products.length === 0;
+        posActions.hidden = products.length === 0;
       }
       if (results) {
         results.hidden = products.length === 0;

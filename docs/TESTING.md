@@ -34,6 +34,19 @@ On 2026-11-26, 253 Django tests passed on PostgreSQL and Redis. The 33-case focu
 
 The HTTP test deliberately diverges the old public fields from the active version and verifies that the public menu, logo and cover still resolve to that version. It checks the stylesheet's version, MIME type and cache policy, verifies that outdated URLs cannot cache refreshed CSS under the old key, and verifies that unpublishing removes the custom assets. The Playwright workflow asserts actual computed surfaces under a second content security policy that allows same-origin stylesheets. It also checks guest HTML and cart responses through their normal routes. Chrome, Firefox and Playwright WebKit passed the full regression and fit checks at 320, 375, 768, 1024 and 1440 CSS pixels. The fixture records actual numbered snapshots and four computed colors for each guest flow. No production proxy, CDN or hosted media service was exercised. [HTTP coverage](../core/test_ordering_builder.py) · [Browser fixture and commands](ORDERING-PAGE-BUILDER.md#reproduce-the-browser-regression)
 
+## Landing revamp, 2026-12-07
+
+The six public-experience Django tests passed against an isolated test database, including the signed-in workspace action. Chrome, Firefox, and Playwright WebKit passed the local landing layout at 320, 390, 600, 768, 820, 821, 1024, and 1440 CSS pixels. Tests followed the product tour, sign-in, and signup links and checked mobile Escape behavior, focus transfer, reduced motion, and browser errors. Chrome also verified desktop GSAP parallax, deferred film loading, cleanup when reduced motion was enabled, and navigation with JavaScript disabled.
+
+## Interface polish, 2026-12-07
+
+- All 271 Django tests passed against disposable PostgreSQL and Redis. Django's system check, migration drift check, and Redis Channels group delivery check passed.
+- Chrome checked 21 public, guest, and Management routes at 320, 390, 768, 1024, and 1440 CSS pixels. Each route rendered its heading and fitted the viewport without page overflow or browser errors. This was a layout check for the catalog, inventory, promotions, reports, billing, and account screens.
+- Chrome, Firefox, and Playwright WebKit exercised keyboard navigation, POS search and empty results, the sticky order controls, order creation, cash tender and receipt, signup and recovery, and sandbox merchant configuration using synthetic credentials. All three also ran the builder workflow, including menu button styles, live publishing, restoration, and signed table and takeaway checkout.
+- A separate Chrome run used an anonymous table-order session and an independent authenticated POS session. A new order appeared in POS, and preparation, readiness, cash payment, and completion updated the guest page without a refresh. ASGI, Redis and the outbox worker ran locally.
+
+The browser checks used the disposable [builder fixture](ORDERING-PAGE-BUILDER.md#reproduce-the-browser-regression) and Playwright. Hosted delivery, provider transactions, physical devices, and screen-reader sessions require separate verification.
+
 ## Evidence
 
 | Verification | Result |

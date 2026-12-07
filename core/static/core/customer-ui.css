@@ -54,8 +54,9 @@
 .store-checkout .field { margin: 0; }
 .store-payment { margin: 0; padding: 0; border: 0; display: grid; gap: 12px; }
 .store-payment legend { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
-.store-payment label { padding: 12px; background: var(--white); display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-control); }
-.store-payment input { width: 20px; height: 20px; accent-color: var(--coffee); }
+.store-payment label { min-height: var(--control-height); padding: 12px; background: var(--white); display: flex; align-items: center; gap: 12px; border: 1px solid var(--line-control); border-radius: var(--radius-control); cursor: pointer; }
+.store-payment input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--coffee); }
+.store-payment label:has(input:focus-visible) { outline: 2px solid var(--coffee); outline-offset: 3px; }
 .store-totals p { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; margin-bottom: 12px; }
 .store-totals p > span { min-width: 0; overflow-wrap: anywhere; }
 .store-totals p > strong { white-space: nowrap; }
@@ -111,6 +112,31 @@
 .store-cart-item { border: 1px solid var(--line); }
 .store-payment label:has(input:checked) { border-color: var(--coffee); }
 .store-connection { margin-top: var(--space-4); }
+.store-checkout {
+  padding: var(--panel-gutter);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+}
+.store-checkout #store-voucher:not(:has(*)) { display: none; }
+.store-header .button:focus-visible { outline-color: var(--white); }
+.store-product-detail summary { gap: var(--space-2); }
+.store-product-detail summary::after {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.store-product-detail[open] summary::after { transform: rotate(225deg); }
+@media (min-height: 540px) {
+  html:has(.storefront:not([data-render-preview])) { scroll-padding-block-start: 6rem; }
+  .storefront:not([data-render-preview]) .store-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 3;
+  }
+}
 
 /* Keep long category lists within the menu at phone widths. Focus follows the native buttons. */
 @media (max-width: 600px) {

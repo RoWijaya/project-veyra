@@ -25,6 +25,13 @@ class AccountRecoveryPresentationTests(TestCase):
         self.assertContains(response, 'href="#inventory-tour">Track stock')
         self.assertContains(response, 'id="inventory-tour" data-story-chapter')
 
+    def test_home_offers_the_workspace_to_signed_in_users(self):
+        self.client.force_login(User.objects.create_user("landing-owner@example.invalid"))
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Open your workspace")
+        self.assertContains(response, 'href="/app/"')
+        self.assertNotContains(response, 'href="/register/"')
+
 
 class SharedComponentPresentationTests(TestCase):
     @classmethod

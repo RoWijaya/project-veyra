@@ -2,7 +2,7 @@
 
 The [Dockerfile](../Dockerfile) builds the application image. [compose.yaml](../compose.yaml) publishes PostgreSQL and Redis to Windows loopback. [compose.staging.yaml](../compose.staging.yaml) provides a private staging topology with an ASGI web process, one-shot migrations, four independently supervised workers and private dependency networking. Hosted infrastructure remains a separate acceptance step.
 
-[Topology](#release-topology) · [Release checklist](#release-checklist) · [Backup and restore](#backup-and-restore)
+[First hosted staging runbook](HOSTED-STAGING-RUNBOOK.md) · [Topology](#release-topology) · [Release checklist](#release-checklist) · [Backup and restore](#backup-and-restore)
 
 ## Release topology
 

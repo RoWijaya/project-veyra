@@ -68,7 +68,7 @@ This is the current implementation inventory, checked on 2026-11-25. [Product re
 | Logs, readiness and outbox retries | **Implemented and locally verified** | [Observability](../core/observability.py) and [operations](OPERATIONS.md). Dependency health and sanitized request logs exist. |
 | Monitoring and hosted delivery | **Partially implemented** | Private staging Compose supervises ASGI and four workers. Heartbeat and queue checks passed locally, including the stopped outbox drill. Hosted TLS/WSS, alert delivery and recovery objectives remain external. [Staging and recovery](DEPLOYMENT.md) |
 | Security assurance and performance | **Partially implemented** | [Security](SECURITY.md) and [ASVS register](ASVS-VERIFICATION.md) describe controls. Independent assessment, production TLS/proxy review and load/capacity evidence remain open. |
-| Landing, shared UI and accessibility | **Partially implemented** | [UI handoff](UI-DESIGN-HANDOFF.md) records design and browser evidence, keyboard and contrast sampling, and reduced motion. Full screen-reader and physical-device acceptance remain open. |
+| Landing, shared UI and accessibility | **Partially implemented** | The 2026-12-07 pass improved shared buttons, desktop workspace navigation, the overview, and access to checkout in POS and guest ordering. Browser checks covered 21 routes and exercised the changed workflows. Full screen-reader and physical-device acceptance remain open. [UI handoff](UI-DESIGN-HANDOFF.md) · [Polish verification](TESTING.md#interface-polish-2026-12-07) |
 
 ## Current verification boundary
 

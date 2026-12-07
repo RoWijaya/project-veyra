@@ -37,6 +37,7 @@
 }
 .storefront[data-ordering-customized="true"] .modifier-choice-group input { accent-color: var(--store-accent); }
 .storefront[data-ordering-customized="true"] .button-light { border-color: var(--store-secondary); }
+.storefront[data-ordering-customized="true"] .button { border-radius: var(--radius-control); }
 .storefront[data-ordering-customized="true"][data-menu-button="pill"] .button { border-radius: 999px; }
 .storefront .store-monogram {
   display: grid;

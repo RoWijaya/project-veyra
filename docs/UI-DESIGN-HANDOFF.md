@@ -1,5 +1,11 @@
 # Veyra UI design handoff
 
+## Landing revamp, 2026-12-07
+
+The landing uses a wider editorial hero with the existing restaurant image and real POS capture. Service links lead to the operations and product tour sections. Desktop motion adds a GSAP entrance and gentle photo parallax. The film loads near the tour, with a still image on mobile and when reduced motion is enabled.
+
+[Editable desktop frame](https://www.figma.com/design/6tzk8TqeeQMTAkWFZ45JP3?node-id=40-16) · [Editable phone frame](https://www.figma.com/design/6tzk8TqeeQMTAkWFZ45JP3?node-id=40-97) · [Verification](TESTING.md#landing-revamp-2026-12-07)
+
 ## Design direction
 
 The public page uses an editorial headline beside a captured POS view. The first viewport introduces the product, names its audience, shows the interface, and gives account and product entry points. The service overview links that view to ordering, preparation, and stock. The tour keeps its chapters in document flow and uses the desktop film for context.
