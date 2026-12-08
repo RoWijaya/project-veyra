@@ -20,6 +20,14 @@ For boolean settings, ``1``, ``true``, and ``yes`` enable the setting, case inse
 | ``DJANGO_SETTINGS_MODULE`` | Django framework override | Defaults to ``config.settings`` in project entrypoints. | No |
 | ``PORT`` | Docker listener override | Integer TCP port, default 8000 in the container command. | No |
 
+### Supabase TLS on Vercel
+
+1. Download the root certificate from the Supabase project's Database Settings.
+   [Supabase SSL connection guide](https://supabase.com/docs/guides/database/psql#connecting-with-ssl)
+2. Add the full PEM contents, including the certificate delimiters and line breaks, as `SUPABASE_CA_CERT` in the Vercel Preview environment. Ensure Vercel exposes its system environment variables.
+   [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables#enable-system-environment-variables)
+3. Keep the existing Session Pooler URL on port 5432 with `sslmode=verify-full` and `sslrootcert=/etc/secrets/supabase-ca.crt`, then redeploy. Django writes the certificate to a temporary file in the function and uses that absolute path for PostgreSQL.
+
 ### Private staging Compose
 
 | Variable | Value |
