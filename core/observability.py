@@ -37,7 +37,26 @@ class SafeJSONFormatter(logging.Formatter):
                 payload[name] = getattr(record, name)
         if record.exc_info and record.exc_info[0]:
             payload["exception_type"] = record.exc_info[0].__name__
+            if record.name == "django.request" and settings.REGISTRATION_DB_DIAGNOSTICS:
+                self.add_registration_diagnostics(payload, record)
         return json.dumps(payload)
+
+    @staticmethod
+    def add_registration_diagnostics(payload, record):
+        request = getattr(record, "request", None)
+        failure = getattr(request, "registration_db_failure", None)
+        # Match the exception itself so a later request failure cannot inherit this operation.
+        if failure is None or failure[0] is not record.exc_info[1]:
+            return
+        error, operation = failure
+        payload["registration_operation"] = operation
+        if request_id := getattr(request, "request_id", None):
+            payload["request_id"] = request_id
+        if cause := error.__cause__:
+            payload["underlying_exception_type"] = type(cause).__name__
+            sqlstate = getattr(cause, "sqlstate", None)
+            if isinstance(sqlstate, str) and re.fullmatch(r"[A-Z0-9]{5}", sqlstate):
+                payload["postgres_sqlstate"] = sqlstate
 
 
 class RequestContextMiddleware:

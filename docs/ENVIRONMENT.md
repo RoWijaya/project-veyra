@@ -28,6 +28,10 @@ For boolean settings, ``1``, ``true``, and ``yes`` enable the setting, case inse
    [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables#enable-system-environment-variables)
 3. Keep the existing Session Pooler URL on port 5432 with `sslmode=verify-full` and `sslrootcert=/etc/secrets/supabase-ca.crt`, then redeploy. Django writes the certificate to a temporary file in the function and uses that absolute path for PostgreSQL.
 
+### Registration database diagnostics on Vercel Preview
+
+Set `REGISTRATION_DB_DIAGNOSTICS=1` for Preview and enable Vercel system environment variables so Django can read `VERCEL_ENV`. Redeploy the Preview and submit registration once with a staging test account. In the function logs, find the `django.request` error by the response's `X-Request-ID`. A traced database failure includes the operation, the underlying exception class when available, and the PostgreSQL SQLSTATE when supplied by the driver. Remove the Preview setting and redeploy when finished.
+
 ### Private staging Compose
 
 | Variable | Value |

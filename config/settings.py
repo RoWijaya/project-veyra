@@ -99,6 +99,10 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+REGISTRATION_DB_DIAGNOSTICS = (
+    os.getenv("VERCEL_ENV") == "preview" and env_bool("REGISTRATION_DB_DIAGNOSTICS", False)
+)
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
