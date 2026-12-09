@@ -32,6 +32,7 @@ class SafeJSONFormatter(logging.Formatter):
             "duration_ms",
             "event_id",
             "attempts",
+            "account_cache_operation",
         ):
             if hasattr(record, name):
                 payload[name] = getattr(record, name)

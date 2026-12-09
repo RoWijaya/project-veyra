@@ -42,6 +42,7 @@ from django.utils.http import (
 from django.contrib.auth.forms import SetPasswordForm
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
+from redis.exceptions import RedisError
 
 from .forms import (
     BusinessForm,
@@ -86,6 +87,7 @@ from .models import (
 from .modifiers import modifier_catalog, submitted_options
 from .page_errors import access_restricted
 from .account_mail import VERIFICATION_TTL, VerificationDelivery, deliver_in_memory, queue_verification, send_account_email
+from .account_rate_limit import account_attempt_count, log_account_cache_failure
 from .permissions import (
     ORDER_TRACKING_MAX_AGE,
     order_for_tracking_cookie,
@@ -210,10 +212,16 @@ def resend_verification(request):
         email = form.cleaned_data["email"].strip().lower()
         ip = request.META.get("REMOTE_ADDR", "unknown")
         ip_key = "verification-ip:" + hashlib.sha256(ip.encode()).hexdigest()
-        cache.add(ip_key, 0, 600)
-        attempts = cache.incr(ip_key)
+        attempts = account_attempt_count(request, ip_key)
+        if attempts is None:
+            return render(request, "500.html", status=503)
         email_key = "verification-email:" + hashlib.sha256(email.encode()).hexdigest()
-        if attempts <= 8 and cache.add(email_key, True, 600):
+        try:
+            may_resend = attempts <= 8 and cache.add(email_key, True, 600)
+        except (RedisError, ValueError) as error:
+            log_account_cache_failure(request, "resend_email_add", error)
+            return render(request, "500.html", status=503)
+        if may_resend:
             user = User.objects.filter(email=email, is_active=False, email_verified_at__isnull=True).first()
             if user:
                 delivery = queue_verification(
@@ -330,14 +338,18 @@ def sign_in(request):
         email = request.POST.get("email", "").strip().lower()
         ip = request.META.get("REMOTE_ADDR", "unknown")
         attempt_key = "login:" + hashlib.sha256(f"{ip}:{email}".encode()).hexdigest()
-        cache.add(attempt_key, 0, 600)
-        attempts = cache.incr(attempt_key)
+        attempts = account_attempt_count(request, attempt_key)
+        if attempts is None:
+            return render(request, "500.html", status=503)
         if attempts > 8:
             error = "Too many attempts. Wait 10 minutes and try again."
         else:
             user = authenticate(request, email=email, password=request.POST.get("password", ""))
             if user:
-                cache.delete(attempt_key)
+                try:
+                    cache.delete(attempt_key)
+                except (RedisError, ValueError) as error:
+                    log_account_cache_failure(request, "login_counter_cleanup", error)
                 return primary_login(request, user, next_url or "/app/")
             error = "Email or password is incorrect. Verify your email before signing in."
     return render(

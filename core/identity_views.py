@@ -48,7 +48,7 @@ def account_security(request):
     factor = Authenticator.objects.filter(user=request.user).first()
     if request.method == "POST":
         try:
-            if not throttle(request.user.pk, "security"):
+            if not throttle(request, "security"):
                 raise ValueError("Too many attempts. Wait ten minutes and try again.")
             action = request.POST.get("action")
             if action == "begin":
@@ -156,7 +156,7 @@ def mfa_challenge(request):
     error = None
     if request.method == "POST":
         try:
-            if not throttle(request.user.pk, "challenge"):
+            if not throttle(request, "challenge"):
                 raise ValueError("Too many attempts. Wait ten minutes.")
             factor = consume_factor(request.user, request.POST.get("code", ""))
             if not factor.confirmed:

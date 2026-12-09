@@ -17,6 +17,7 @@ from redis.exceptions import RedisError
 
 from .account_mail import DELIVERY_LEASE, MAX_ATTEMPTS, VERIFICATION_TTL, in_memory_mail, permanent_failure
 from .account_mail import redirect_cipher, send_account_email
+from .account_rate_limit import account_attempt_count, log_account_cache_failure
 from .models import PasswordRecoveryDelivery
 from .observability import logger
 
@@ -26,14 +27,16 @@ class QueuedPasswordResetView(PasswordResetView):
         email = form.cleaned_data["email"]
         ip = hashlib.sha256(self.request.META.get("REMOTE_ADDR", "unknown").encode()).hexdigest()
         recipient = hashlib.sha256(email.casefold().encode()).hexdigest()
-        allowed = False
-        try:
-            cache.add(f"password-reset-ip:{ip}", 0, 600)
-            allowed = cache.incr(f"password-reset-ip:{ip}") <= 8 and cache.add(
-                f"password-reset-recipient:{recipient}", True, 600,
-            )
-        except RedisError:
+        attempts = account_attempt_count(self.request, f"password-reset-ip:{ip}")
+        if attempts is None:
             logger.warning("Recovery throttle unavailable", extra={"event": "account_recovery.throttle_unavailable"})
+            return HttpResponseRedirect(self.get_success_url())
+        try:
+            allowed = attempts <= 8 and cache.add(f"password-reset-recipient:{recipient}", True, 600)
+        except (RedisError, ValueError) as error:
+            log_account_cache_failure(self.request, "recovery_recipient_add", error)
+            logger.warning("Recovery throttle unavailable", extra={"event": "account_recovery.throttle_unavailable"})
+            return HttpResponseRedirect(self.get_success_url())
         if allowed:
             delivery = PasswordRecoveryDelivery.objects.create(
                 recipient_ciphertext=redirect_cipher().encrypt(email.encode()).decode(),

@@ -8,11 +8,11 @@ from channels.db import database_sync_to_async
 from cryptography.fernet import Fernet, MultiFernet
 from django.conf import settings
 from django.contrib.auth import login
-from django.core.cache import cache
 from django.db import transaction
 from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from .account_rate_limit import account_attempt_count
 from .models import AuditEvent, Authenticator, Business, User
 
 
@@ -68,10 +68,9 @@ def privileged_required(user):
     )
 
 
-def throttle(user_id, purpose):
-    key = f"identity:{purpose}:{user_id}"
-    cache.add(key, 0, 600)
-    return cache.incr(key) <= 8
+def throttle(request, purpose):
+    attempts = account_attempt_count(request, f"identity:{purpose}:{request.user.pk}")
+    return attempts is not None and attempts <= 8
 
 
 @transaction.atomic

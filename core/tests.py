@@ -1546,7 +1546,12 @@ class AccountTests(TransactionTestCase):
     def test_landing_page_is_public_and_has_security_headers(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Everything<br><em>in sync.</em>")
+        self.assertContains(
+            response,
+            '<h1 id="landing-title"><span data-hero-line>Everything</span>'
+            ' <em data-hero-line>in sync.</em></h1>',
+            html=True,
+        )
         self.assertContains(response, "veyra-pos-example.png")
         self.assertContains(response, "data-cinematic-story")
         self.assertContains(response, "One account.")
