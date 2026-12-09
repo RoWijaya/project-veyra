@@ -8,8 +8,10 @@ from .receipt_views import order_history, order_receipt, order_refunds
 from .observability import readiness
 
 from . import billing_views, catalog_views, purchasing_views
+from .qstash_views import qstash_account_mail
 
 urlpatterns = [
+    path("internal/qstash/account-mail/", qstash_account_mail, name="qstash_account_mail"),
     path("app/<slug:slug>/settings/ordering-page/", ordering_views.ordering_page_settings, name="ordering_page_settings"),
     path("app/<slug:slug>/settings/ordering-page/preview/", ordering_views.ordering_page_preview, name="ordering_page_preview"),
     path("app/<slug:slug>/settings/ordering-page/preview/products/<uuid:product_id>/", ordering_views.ordering_preview_product_image, name="ordering_preview_product_image"),

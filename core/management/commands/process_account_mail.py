@@ -1,8 +1,7 @@
 from django.core.management.base import BaseCommand
 
-from core.account_mail import deliver_verification, due_deliveries
+from core.account_mail_batch import deliver_account_mail_batch
 from core.workers import run_worker
-from core.password_recovery import deliver_password_recovery, due_password_recovery
 
 
 class Command(BaseCommand):
@@ -16,13 +15,4 @@ class Command(BaseCommand):
         run_worker("account_mail", self.deliver_batch, once=options["once"], interval=max(0.2, options["interval"]))
 
     def deliver_batch(self, stopping):
-        delivery_ids = list(due_deliveries().order_by("next_attempt_at", "pk").values_list("pk", flat=True)[:50])
-        for pk in delivery_ids:
-            if stopping():
-                return
-            deliver_verification(pk)
-        reset_ids = list(due_password_recovery().order_by("next_attempt_at", "pk").values_list("pk", flat=True)[:50])
-        for pk in reset_ids:
-            if stopping():
-                return
-            deliver_password_recovery(pk)
+        deliver_account_mail_batch(limit=100, per_queue_limit=50, stopping=stopping)

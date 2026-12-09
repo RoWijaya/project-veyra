@@ -102,6 +102,40 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 REGISTRATION_DB_DIAGNOSTICS = (
     os.getenv("VERCEL_ENV") == "preview" and env_bool("REGISTRATION_DB_DIAGNOSTICS", False)
 )
+QSTASH_MAIL_ENABLED = (
+    os.getenv("VERCEL_ENV") == "preview"
+    and os.getenv("VERCEL_GIT_COMMIT_REF") == "update"
+    and env_bool("QSTASH_MAIL_ENABLED", False)
+)
+QSTASH_TOKEN = os.getenv("QSTASH_TOKEN", "")
+QSTASH_CURRENT_SIGNING_KEY = os.getenv("QSTASH_CURRENT_SIGNING_KEY", "")
+QSTASH_NEXT_SIGNING_KEY = os.getenv("QSTASH_NEXT_SIGNING_KEY", "")
+QSTASH_ENDPOINT_URL = os.getenv("QSTASH_ENDPOINT_URL", "")
+QSTASH_URL = os.getenv("QSTASH_URL", "https://qstash.upstash.io").rstrip("/")
+if QSTASH_MAIL_ENABLED:
+    qstash_endpoint = urlparse(QSTASH_ENDPOINT_URL)
+    qstash_api = urlparse(QSTASH_URL)
+    if (
+        not QSTASH_TOKEN
+        or not QSTASH_CURRENT_SIGNING_KEY
+        or not QSTASH_NEXT_SIGNING_KEY
+        or qstash_endpoint.scheme != "https"
+        or not qstash_endpoint.hostname
+        or qstash_endpoint.hostname not in ALLOWED_HOSTS
+        or qstash_endpoint.path != "/internal/qstash/account-mail/"
+        or qstash_endpoint.username
+        or qstash_endpoint.password
+        or qstash_endpoint.query
+        or qstash_endpoint.fragment
+        or qstash_api.scheme != "https"
+        or not qstash_api.hostname
+        or not qstash_api.hostname.endswith(".upstash.io")
+        or qstash_api.username
+        or qstash_api.password
+        or qstash_api.query
+        or qstash_api.fragment
+    ):
+        raise RuntimeError("Set valid Preview-only QStash credentials and exact HTTPS URLs.")
 
 LOGGING = {
     "version": 1,

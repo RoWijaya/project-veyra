@@ -18,6 +18,7 @@ from django.utils.http import urlsafe_base64_encode
 from .email_backend import PermanentEmailError
 from .models import AuditEvent, User, VerificationDelivery
 from .observability import logger
+from .qstash_mail import publish_account_mail_wakeup
 
 VERIFICATION_TTL = 60 * 60 * 24
 MAX_ATTEMPTS = 8
@@ -63,6 +64,7 @@ def queue_verification(*, user_id, origin, next_url, resend=False):
         "attempts": 0,
         "result": "",
     })
+    transaction.on_commit(lambda: publish_account_mail_wakeup(str(delivery.generation)))
     if resend:
         AuditEvent.objects.create(actor_id=user_id, action="account.verification_resent")
     return delivery.pk

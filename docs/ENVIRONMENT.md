@@ -17,6 +17,12 @@ For boolean settings, ``1``, ``true``, and ``yes`` enable the setting, case inse
 | ``DATABASE_URL`` | PostgreSQL for normal operation and integration tests | ``postgresql://`` or ``postgres://`` URI. Local default matches Compose. Supports ``sslmode``, ``sslrootcert`` and ``connect_timeout``. Default connect timeout 5 seconds. Percent-encode delimiter characters in credentials. | Yes when authenticated |
 | ``REDIS_URL`` | Channels, readiness, and non-debug cache | ``redis://`` locally, authenticated ``rediss://`` with TLS for hosting. Channels/readiness default to Redis database 0. The non-debug cache falls back to database 1 if unset. An explicit URL applies to both. | Yes when authenticated |
 | ``DJANGO_SQLITE_TEST`` | Optional test-only shortcut | Boolean, default false. Uses in-memory SQLite and in-memory Channels. Use in debug mode for quick checks. | No |
+| ``QSTASH_MAIL_ENABLED`` | Vercel ``update`` branch Preview dispatch | Boolean. Enabled only when ``VERCEL_ENV=preview``, ``VERCEL_GIT_COMMIT_REF=update``, and this value is true. Default false. | No |
+| ``QSTASH_TOKEN`` | Publishing account-mail wake-ups to QStash | Preview-only QStash API bearer token. | Yes |
+| ``QSTASH_CURRENT_SIGNING_KEY`` | Verify QStash callbacks | Current QStash request-signing key. Preview only. | Yes |
+| ``QSTASH_NEXT_SIGNING_KEY`` | Verify QStash callbacks during key rotation | Next QStash request-signing key. Preview only. | Yes |
+| ``QSTASH_ENDPOINT_URL`` | Publish and verify QStash callback destination | Exact HTTPS Preview URL ending ``/internal/qstash/account-mail/``. Must match QStash's destination URL. | No |
+| ``QSTASH_URL`` | Optional QStash API endpoint override | HTTPS QStash endpoint. Defaults to ``https://qstash.upstash.io``. | No |
 | ``DJANGO_SETTINGS_MODULE`` | Django framework override | Defaults to ``config.settings`` in project entrypoints. | No |
 | ``PORT`` | Docker listener override | Integer TCP port, default 8000 in the container command. | No |
 
@@ -63,6 +69,10 @@ The staging manifest injects non-debug mode and `redis://redis:6379/0` for inter
 | ``EMAIL_USE_SSL`` | SMTP implicit TLS | Boolean, default false. Mutually exclusive with STARTTLS. | No |
 
 Without Resend, debug mode uses the console backend and non-debug mode uses SMTP. Run the account mail worker to deliver queued verification messages. Local console mail contains verification and recovery links. Keep that output private.
+
+### QStash mail dispatch on Vercel Preview
+
+See [the staging QStash runbook](QSTASH-STAGING.md). Vercel Preview publishes a signed QStash wake-up after the existing PostgreSQL delivery row commits. A five-minute QStash schedule sweeps the same durable queues if publishing fails or a row predates the integration. The signed endpoint processes at most three due messages per request, across verification and password recovery. It uses the existing database claim and lease logic. The endpoint is disabled unless ``VERCEL_ENV=preview`` and ``QSTASH_MAIL_ENABLED=1``.
 
 ## Payments and media
 
