@@ -33,7 +33,7 @@ For boolean settings, ``1``, ``true``, and ``yes`` enable the setting, case inse
    [Supabase SSL connection guide](https://supabase.com/docs/guides/database/psql#connecting-with-ssl)
 2. Add the full PEM contents, including the certificate delimiters and line breaks, as `SUPABASE_CA_CERT` in the Vercel Preview environment. Ensure Vercel exposes its system environment variables.
    [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables#enable-system-environment-variables)
-3. Keep the existing Session Pooler URL on port 5432 with `sslmode=verify-full` and `sslrootcert=/etc/secrets/supabase-ca.crt`, then redeploy. Django writes the certificate to a temporary file in the function and uses that absolute path for PostgreSQL.
+3. Keep the existing Session Pooler URL on port 5432 with `sslmode=verify-full`. When `SUPABASE_CA_CERT` is present in Vercel, Django writes that PEM to a temporary file in the function and passes its absolute path to PostgreSQL, replacing any local or unavailable `sslrootcert` path. TLS hostname and CA verification remain enabled.
 
 ### Registration database diagnostics on Vercel Preview
 

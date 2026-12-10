@@ -173,20 +173,22 @@ else:
     for option, values in parse_qs(parsed.query).items():
         if option in {"sslmode", "sslrootcert", "connect_timeout"}:
             db_options[option] = values[-1]
-    if os.getenv("VERCEL") == "1" and db_options.get("sslrootcert") == "/etc/secrets/supabase-ca.crt":
+    if os.getenv("VERCEL") == "1":
         supabase_ca_pem = os.getenv("SUPABASE_CA_CERT", "").strip()
-        if not supabase_ca_pem:
+        if db_options.get("sslrootcert") == "/etc/secrets/supabase-ca.crt" and not supabase_ca_pem:
             raise RuntimeError("Set SUPABASE_CA_CERT to the Supabase root certificate PEM on Vercel.")
-        try:
-            SSLContext(PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=supabase_ca_pem)
-        except (SSLError, ValueError):
-            raise RuntimeError("SUPABASE_CA_CERT must contain a valid PEM certificate.") from None
+        if supabase_ca_pem:
+            try:
+                SSLContext(PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=supabase_ca_pem)
+            except (SSLError, ValueError):
+                raise RuntimeError("SUPABASE_CA_CERT must contain a valid PEM certificate.") from None
 
-        # Keep the file available for new database connections for the process lifetime.
-        _supabase_ca_dir = TemporaryDirectory(prefix="veyra-supabase-")
-        supabase_ca_path = Path(_supabase_ca_dir.name) / "supabase-ca.crt"
-        supabase_ca_path.write_text(supabase_ca_pem + "\n", encoding="ascii")
-        db_options.update(sslrootcert=str(supabase_ca_path), sslmode="verify-full")
+            # A local sslrootcert path may not exist in the serverless runtime.
+            # Materialize the configured CA there and preserve full verification.
+            _supabase_ca_dir = TemporaryDirectory(prefix="veyra-supabase-")
+            supabase_ca_path = Path(_supabase_ca_dir.name) / "supabase-ca.crt"
+            supabase_ca_path.write_text(supabase_ca_pem + "\n", encoding="ascii")
+            db_options.update(sslrootcert=str(supabase_ca_path), sslmode="verify-full")
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",

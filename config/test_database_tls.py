@@ -59,6 +59,27 @@ class DatabaseTLSTests(unittest.TestCase):
         self.assertEqual(options["sslmode"], "verify-full")
         self.assertEqual(database["PORT"], 5432)
 
+    def test_vercel_ca_overrides_unavailable_url_certificate_path(self):
+        certificate = ssl.create_default_context().get_ca_certs(binary_form=True)[0]
+        pem = ssl.DER_cert_to_PEM_cert(certificate)
+        settings = self.load_settings(
+            VERCEL="1",
+            SUPABASE_CA_CERT=pem,
+            DATABASE_URL=(
+                "postgresql://user@pooler.example.com:5432/postgres"
+                "?sslmode=verify-full&sslrootcert=C%3A%5Clocal%5Csupabase-ca.crt"
+            ),
+        )
+        self.addCleanup(settings["_supabase_ca_dir"].cleanup)
+        database = settings["DATABASES"]["default"]
+        options = database["OPTIONS"]
+        path = Path(options["sslrootcert"])
+        self.assertTrue(path.is_absolute())
+        self.assertTrue(path.is_file())
+        self.assertEqual(path.read_text(encoding="ascii"), pem)
+        self.assertNotEqual(options["sslrootcert"], r"C:\local\supabase-ca.crt")
+        self.assertEqual(options["sslmode"], "verify-full")
+
     def test_vercel_requires_a_valid_ca(self):
         for pem in ("", "invalid certificate"):
             with self.subTest(pem=pem), self.assertRaisesRegex(RuntimeError, "SUPABASE_CA_CERT"):
