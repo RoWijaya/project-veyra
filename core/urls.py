@@ -50,7 +50,7 @@ urlpatterns = [
          media_views.banner_image, name="banner_image"),
     path("order/table/<str:token>/banners/<int:banner_id>/image/",
          media_views.guest_banner_image, name="guest_banner_image"),
-    path("account/security/", identity_views.account_security, name="account_security"),
+    path("account/mfa/setup/", identity_views.mfa_setup, name="mfa_setup"),
     path("account/mfa/", identity_views.mfa_challenge, name="mfa_challenge"),
     path("account/mfa/qr.svg", identity_views.authenticator_qr, name="authenticator_qr"),
     path("auth/google/start/", identity_views.google_start, name="google_start"),

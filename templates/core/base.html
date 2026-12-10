@@ -19,7 +19,6 @@
     <nav class="topnav" aria-label="Main navigation">
       {% if request.user.is_authenticated %}
         <a href="{% url 'workspace_home' %}">Your businesses</a>
-        <a href="{% url 'account_security' %}">Account security</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="text-button">Sign out</button></form>
       {% else %}
         {% if request.resolver_match.url_name == "home" %}<a class="marketing-nav-link" href="#product">Product</a>{% endif %}

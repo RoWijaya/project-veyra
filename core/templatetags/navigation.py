@@ -37,11 +37,6 @@ def business_navigation(context):
         for label, route, description, visible in settings_destinations
         if visible
     ]
-    settings_links.append({
-        "label": "Account security",
-        "url": reverse("account_security"),
-        "description": "Sign-in methods and authenticator",
-    })
     groups = []
     destinations = [
         ("Daily work", [

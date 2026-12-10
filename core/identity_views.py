@@ -42,7 +42,7 @@ def recent_primary(request):
 @login_required
 @never_cache
 @require_http_methods(["GET", "POST"])
-def account_security(request):
+def mfa_setup(request):
     error = None
     recovery_codes = []
     factor = Authenticator.objects.filter(user=request.user).first()
@@ -99,7 +99,7 @@ def account_security(request):
                     "Authenticator removed. Set up a new authenticator "
                     "if required for your account.",
                 )
-                return redirect("account_security")
+                return redirect("mfa_setup")
             else:
                 raise ValueError("Choose a supported security action.")
         except (ValueError, InvalidToken, Authenticator.DoesNotExist):
@@ -116,18 +116,12 @@ def account_security(request):
             error = "Authenticator setup is unavailable. Contact the platform administrator."
     return render(
         request,
-        "core/account_security.html",
+        "core/mfa_setup.html",
         {
             "factor": factor,
             "setup_secret": setup_secret,
             "error": error,
             "recovery_codes": recovery_codes,
-            "google_connected": GoogleIdentity.objects.filter(user=request.user).exists(),
-            "google_available": bool(
-                settings.GOOGLE_CLIENT_ID
-                and settings.GOOGLE_CLIENT_SECRET
-                and settings.GOOGLE_REDIRECT_URI
-            ),
         },
     )
 
@@ -230,7 +224,7 @@ def google_callback(request):
                 if linked.subject != subject:
                     raise ValueError("A different Google identity is already connected")
                 AuditEvent.objects.create(actor=request.user, action="account.google_linked")
-                return redirect("account_security")
+                return redirect("workspace_home")
             if identity:
                 user = identity.user
                 if not user.is_active:

@@ -6,7 +6,6 @@
         <summary>Account <span class="ui-chevron" aria-hidden="true"></span></summary>
         <div class="workspace-account-panel">
           <p>{{ request.user.email }}</p>
-          <a href="{% url 'account_security' %}">Account security</a>
           <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="text-button">Sign out</button></form>
         </div>
       </details>

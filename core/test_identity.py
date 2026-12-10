@@ -15,7 +15,7 @@ from joserfc import jwt
 from joserfc.jwk import RSAKey
 from requests import Response
 
-from .models import Authenticator, User
+from .models import Authenticator, GoogleIdentity, User
 from .services import create_business
 
 
@@ -28,10 +28,14 @@ class MFAWorkflowTests(TestCase):
 
     def test_setup_qr_is_private_and_valid_for_the_enrolling_session(self):
         qr_path = "/account/mfa/qr.svg"
+        self.assertEqual(self.client.get("/account/security/").status_code, 404)
+        self.assertNotContains(self.client.get("/"), "Account security")
+        business = create_business(owner=self.user, name="MFA navigation", slug="mfa-navigation")
+        self.assertNotContains(self.client.get(f"/app/{business.slug}/"), "Account security")
         self.assertEqual(Client().get(qr_path).status_code, 302)
         self.assertEqual(self.client.get(qr_path).status_code, 404)
         self.client.post(
-            "/account/security/",
+            "/account/mfa/setup/",
             {"action": "begin", "password": "Long-Password-For-MFA-8842!"},
         )
 
@@ -49,7 +53,7 @@ class MFAWorkflowTests(TestCase):
 
     def test_enrollment_login_challenge_and_single_use_recovery(self):
         response = self.client.post(
-            "/account/security/",
+            "/account/mfa/setup/",
             {
                 "action": "begin",
                 "password": "Long-Password-For-MFA-8842!",
@@ -58,7 +62,7 @@ class MFAWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         secret = response.context["setup_secret"]
         response = self.client.post(
-            "/account/security/",
+            "/account/mfa/setup/",
             {
                 "action": "confirm",
                 "code": pyotp.TOTP(secret).now(),
@@ -95,20 +99,20 @@ class MFAWorkflowTests(TestCase):
         self.user.is_staff = True
         self.user.save(update_fields=["is_staff"])
         self.assertRedirects(
-            self.client.get("/admin/"), "/account/security/", fetch_redirect_response=False
+            self.client.get("/admin/"), "/account/mfa/setup/", fetch_redirect_response=False
         )
-        self.assertEqual(self.client.get("/account/security/").status_code, 200)
+        self.assertEqual(self.client.get("/account/mfa/setup/").status_code, 200)
         browser = Client(enforce_csrf_checks=True)
         browser.force_login(self.user)
-        self.assertEqual(browser.post("/account/security/", {"action": "begin"}).status_code, 403)
+        self.assertEqual(browser.post("/account/mfa/setup/", {"action": "begin"}).status_code, 403)
         self.assertEqual(browser.post("/auth/google/start/").status_code, 302)
 
     def test_enrollment_code_cannot_be_replayed_at_login(self):
         response = self.client.post(
-            "/account/security/", {"action": "begin", "password": "Long-Password-For-MFA-8842!"}
+            "/account/mfa/setup/", {"action": "begin", "password": "Long-Password-For-MFA-8842!"}
         )
         code = pyotp.TOTP(response.context["setup_secret"]).now()
-        self.client.post("/account/security/", {"action": "confirm", "code": code})
+        self.client.post("/account/mfa/setup/", {"action": "confirm", "code": code})
         self.client.post("/logout/")
         self.client.post(
             "/login/", {"email": self.user.email, "password": "Long-Password-For-MFA-8842!"}
@@ -198,9 +202,10 @@ class GoogleOIDCWorkflowTests(TestCase):
         self.client.force_login(user)
         state = self.start(intent="link", password="Password-Secure-8842!")
         self.assertEqual(self.callback(state).status_code, 302)
+        self.assertTrue(GoogleIdentity.objects.filter(user=user).exists())
+        self.assertEqual(self.client.get("/account/security/").status_code, 404)
         self.client.post("/logout/")
         self.assertEqual(self.callback(self.start()).status_code, 302)
-        self.assertContains(self.client.get("/account/security/"), "Connected")
 
     def test_invalid_identity_claims_fail_closed(self):
         for changes in (

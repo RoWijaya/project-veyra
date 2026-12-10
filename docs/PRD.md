@@ -8,7 +8,7 @@ Google authorization-code OIDC now uses Authlib state, nonce, S256 PKCE and sign
 
 Authenticator enrollment requires password confirmation or recent Google authentication, then a valid TOTP. Secrets use a dedicated Fernet key. Locked counter/recovery updates prevent reuse; ten recovery codes are displayed once. Enrolled accounts always require MFA. Owner/platform-admin enrollment defaults mandatory outside debug through MFA_REQUIRE_PRIVILEGED. HTTP and ASGI enforce partial-session restrictions, including current-session checks before stream data delivery.
 
-The new account-security interface uses shared ivory/espresso tokens, section navigation, progressive disclosure and native keyboard controls. Browser checks covered MFA errors/success, desktop/phone/tablet layouts and 48px inputs. Passkeys, assisted total-loss recovery, session inventory and Google disconnection remain missing. These changes are implemented and locally tested, not production-verified.
+The standalone Account Security page and its navigation have been removed. Privileged MFA enrollment remains available through a focused authenticator setup flow. Passkeys, assisted total-loss recovery, session inventory and Google disconnection remain missing.
 
 The identity note above was recorded on 2026-11-17. Veyra's tagline is **Everything in sync.**
 
@@ -68,7 +68,7 @@ These requirements apply to the public website, authenticated application and gu
 - Increase functional text sizes across navigation, forms, product descriptions, tables, prices and station tickets. Distinguish display, title, section, body, supporting text and status roles through weight, size, line height and contrast. Long names, amounts and error messages must remain legible when the viewport narrows or text scales.
 - Place Settings near the top of authenticated business navigation. Group related destinations by the user's work. Expandable settings, advanced filters and contextual actions must expose their current state and work with a keyboard or touch. Keep checkout, payment status and principal actions immediately discoverable. Scoping and permissions apply independently of navigation visibility.
 - Use native editable frames, Auto Layout, component instances and variants to represent controls, selects, multi-selects, date inputs, navigation groups, tables, status indicators, dialogs, notifications, tabs, accordions, product images, promotional banners, cart lines and receipts. Include meaningful focus, pressed, disabled, empty, loading, validation, success and failure states.
-- Cover the landing page, authentication and account security, business/location management, catalog/categories, employees and permissions, workspaces, tables, order history, stations, inventory/purchasing, promotions/vouchers, billing and analytics. Group major workflows and their responsive variants on named Figma pages. Distinguish proposed workflows from working destinations in the application.
+- Cover the landing page, authentication and authenticator setup, business/location management, catalog/categories, employees and permissions, workspaces, tables, order history, stations, inventory/purchasing, promotions/vouchers, billing and analytics. Group major workflows and their responsive variants on named Figma pages. Distinguish proposed workflows from working destinations in the application.
 - Dashboard summaries, inventory alerts, recent activity, notifications and quick actions must use authorized business data. Location/workspace selection must narrow the view within existing grants. A new business sees a useful empty state and an eligible next action.
 
 ### Storefront, carts and campaigns
@@ -104,7 +104,7 @@ The [approved Figma workflows](https://www.figma.com/design/6tzk8TqeeQMTAkWFZ45J
 ### Storefront controls and pickup acceptance
 
 - Menu categories are actual catalog filters. Selected categories use a pressed state and wrap at narrow widths. Quantity controls show bounded increment and decrement actions in the menu, cart and POS. The cart preserves entered checkout instructions while refreshing totals from the server.
-- The authenticated business shell places brand, business identity, selected location where present and the account disclosure in the same navigation surface. The account disclosure includes business switching, account security and sign-out.
+- The authenticated business shell places brand, business identity, selected location where present and the account disclosure in the same navigation surface. The account disclosure includes business switching and sign-out.
 - Local checkout acceptance covers location pickup, QR dine-in or takeaway, order replay, authenticated POS, kitchen preparation and completion, receipt and recipe stock consumption. A verified QRIS connection is selectable, and the order can enter preparation after provider confirmation.
 
 ## Product options
@@ -159,7 +159,7 @@ Hosted checkout uses Veyra's own platform Midtrans credentials. Verified provide
 
 The landing page introduces Veyra with a browser capture of the working POS and follows restaurant operations from order intake to station handoff and settlement. Product, Operations and Product tour links lead to their corresponding sections. Registration and signed-in entry lead to existing account routes. Product captures use an isolated sample catalog. The desktop tour scrubs with GSAP and ScrollTrigger. Compact screens, reduced-motion preferences and Data Saver keep the content usable through static images and chapters.
 
-Sign-in, registration, password recovery, invitation and authenticator challenge use a shared account layout. Forms use a separate column on wide screens and stack after the explanation on phones. Status pages give the result and the next action. Local return destinations survive navigation between sign-in and registration. Account security separates enrollment, one-time recovery codes and account connections. The enrollment QR must render in the session that started setup and carry private, no-store headers.
+Sign-in, registration, password recovery, invitation, authenticator setup and authenticator challenge use account layouts. Forms use a separate column on wide screens and stack after the explanation on phones. Status pages give the result and the next action. Local return destinations survive navigation between sign-in and registration. The enrollment QR must render in the session that started setup and carry private, no-store headers.
 
 ## Shared form and data presentation
 

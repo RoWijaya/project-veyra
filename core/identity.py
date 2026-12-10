@@ -58,7 +58,7 @@ def primary_login(request, user, next_url="/app/"):
     if Authenticator.objects.filter(user=user, confirmed=True).exists():
         return redirect("mfa_challenge")
     if privileged_required(user):
-        return redirect("account_security")
+        return redirect("mfa_setup")
     return redirect(local_next(request, next_url))
 
 
@@ -110,8 +110,8 @@ class MFAEnforcementMiddleware:
                     request.session["mfa_next"] = local_next(request, request.get_full_path())
                     return redirect("mfa_challenge")
             elif not factor and privileged_required(request.user):
-                if request.path not in {"/account/security/", "/account/mfa/qr.svg", "/logout/"}:
-                    return redirect("account_security")
+                if request.path not in {"/account/mfa/setup/", "/account/mfa/qr.svg", "/logout/"}:
+                    return redirect("mfa_setup")
         return self.get_response(request)
 
 
