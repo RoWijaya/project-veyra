@@ -102,10 +102,14 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 REGISTRATION_DB_DIAGNOSTICS = (
     os.getenv("VERCEL_ENV") == "preview" and env_bool("REGISTRATION_DB_DIAGNOSTICS", False)
 )
-QSTASH_MAIL_ENABLED = (
+QSTASH_MAIL_PREVIEW_ENABLED = (
     os.getenv("VERCEL_ENV") == "preview"
     and os.getenv("VERCEL_GIT_COMMIT_REF") == "update"
-    and env_bool("QSTASH_MAIL_ENABLED", False)
+)
+QSTASH_MAIL_ENABLED = QSTASH_MAIL_PREVIEW_ENABLED and env_bool("QSTASH_MAIL_ENABLED", False)
+VERCEL_AUTOMATION_BYPASS_SECRET = (
+    os.getenv("VERCEL_AUTOMATION_BYPASS_SECRET", "").strip()
+    if QSTASH_MAIL_PREVIEW_ENABLED else ""
 )
 QSTASH_TOKEN = os.getenv("QSTASH_TOKEN", "")
 QSTASH_CURRENT_SIGNING_KEY = os.getenv("QSTASH_CURRENT_SIGNING_KEY", "")

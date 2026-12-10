@@ -14,8 +14,11 @@ Add these variables to the Vercel **Preview** environment only:
 | ``QSTASH_NEXT_SIGNING_KEY`` | Verify callbacks during QStash key rotation. |
 | ``QSTASH_ENDPOINT_URL`` | Exact HTTPS Preview URL ending ``/internal/qstash/account-mail/``. Use the stable Preview alias and the same URL in QStash. |
 | ``QSTASH_URL`` | Optional HTTPS QStash API origin override. Defaults to ``https://qstash.upstash.io``. |
+| ``VERCEL_AUTOMATION_BYPASS_SECRET`` | Vercel Deployment Protection Automation bypass token. Set only for Preview; code forwards it only on the ``update`` Preview branch. |
 
 Keep values in Vercel's Preview-only environment. Do not copy them to Production. Use a staging-dedicated QStash account and signing pair if the account also serves Production.
+
+The immediate publisher forwards ``VERCEL_AUTOMATION_BYPASS_SECRET`` as ``Upstash-Forward-x-vercel-protection-bypass``. If it is missing, the publisher logs a sanitized event and skips immediate publication; the five-minute schedule remains the recovery path. Never place the bypass token in ``QSTASH_ENDPOINT_URL`` or logs.
 
 Keep existing Preview ``DATABASE_URL``, Sydney CA configuration, dedicated staging ``REDIS_URL``, and SMTP variables unchanged. Leave ``RESEND_API_KEY`` unset to keep SMTP selected.
 

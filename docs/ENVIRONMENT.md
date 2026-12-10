@@ -23,6 +23,7 @@ For boolean settings, ``1``, ``true``, and ``yes`` enable the setting, case inse
 | ``QSTASH_NEXT_SIGNING_KEY`` | Verify QStash callbacks during key rotation | Next QStash request-signing key. Preview only. | Yes |
 | ``QSTASH_ENDPOINT_URL`` | Publish and verify QStash callback destination | Exact HTTPS Preview URL ending ``/internal/qstash/account-mail/``. Must match QStash's destination URL. | No |
 | ``QSTASH_URL`` | Optional QStash API endpoint override | HTTPS QStash endpoint. Defaults to ``https://qstash.upstash.io``. | No |
+| ``VERCEL_AUTOMATION_BYPASS_SECRET`` | Immediate QStash callbacks to protected Preview deployments | Vercel Deployment Protection Automation bypass token. Read only on Preview branch ``update`` and forwarded through QStash as ``x-vercel-protection-bypass``. | Yes |
 | ``DJANGO_SETTINGS_MODULE`` | Django framework override | Defaults to ``config.settings`` in project entrypoints. | No |
 | ``PORT`` | Docker listener override | Integer TCP port, default 8000 in the container command. | No |
 

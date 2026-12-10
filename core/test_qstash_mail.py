@@ -7,6 +7,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import jwt
+import requests
 from django.db import OperationalError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -26,6 +27,8 @@ WAKEUP = b'{"task":"account_mail"}'
 
 @override_settings(
     QSTASH_MAIL_ENABLED=True,
+    QSTASH_MAIL_PREVIEW_ENABLED=True,
+    VERCEL_AUTOMATION_BYPASS_SECRET="synthetic-vercel-bypass-secret",
     QSTASH_TOKEN="synthetic-qstash-token",
     QSTASH_CURRENT_SIGNING_KEY=CURRENT_KEY,
     QSTASH_NEXT_SIGNING_KEY=NEXT_KEY,
@@ -215,3 +218,33 @@ class QStashAccountMailTests(TestCase):
         self.assertEqual(kwargs["headers"]["Upstash-Retries"], "3")
         self.assertEqual(kwargs["headers"]["Upstash-Timeout"], "45s")
         self.assertEqual(kwargs["headers"]["Upstash-Deduplication-Id"], f"veyra-account-mail-{delivery_id}")
+        self.assertEqual(
+            kwargs["headers"]["Upstash-Forward-x-vercel-protection-bypass"],
+            "synthetic-vercel-bypass-secret",
+        )
+
+    @patch("core.qstash_mail.requests.post")
+    def test_missing_preview_bypass_logs_safely_and_skips_publish(self, post):
+        with (
+            override_settings(VERCEL_AUTOMATION_BYPASS_SECRET=""),
+            self.assertLogs("veyra.operations", level="ERROR") as logs,
+        ):
+            publish_account_mail_wakeup(str(uuid4()))
+        post.assert_not_called()
+        safe_line = SafeJSONFormatter().format(logs.records[0])
+        self.assertIn("account_mail.qstash_bypass_missing", safe_line)
+        self.assertNotIn("synthetic-vercel-bypass-secret", safe_line)
+
+    @patch("core.qstash_mail.requests.post")
+    def test_preview_bypass_secret_is_never_logged_on_publish_error(self, post):
+        post.side_effect = requests.Timeout("synthetic-vercel-bypass-secret")
+        with self.assertLogs("veyra.operations", level="WARNING") as logs:
+            publish_account_mail_wakeup(str(uuid4()))
+        safe_line = SafeJSONFormatter().format(logs.records[0])
+        self.assertNotIn("synthetic-vercel-bypass-secret", safe_line)
+
+    @patch("core.qstash_mail.requests.post")
+    def test_production_never_publishes_preview_bypass_secret(self, post):
+        with override_settings(QSTASH_MAIL_ENABLED=True, QSTASH_MAIL_PREVIEW_ENABLED=False):
+            publish_account_mail_wakeup(str(uuid4()))
+        post.assert_not_called()
