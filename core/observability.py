@@ -4,12 +4,15 @@ import re
 import time
 import uuid
 from datetime import UTC, datetime
+from secrets import compare_digest
 
 from django.conf import settings
 from django.db import connection
 from django.http import JsonResponse
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_GET, require_safe
 from redis import Redis
+
+from .database_diagnostics import DATABASE_ERROR_CATEGORIES, classify_database_error
 
 logger = logging.getLogger("veyra.operations")
 
@@ -44,6 +47,9 @@ class SafeJSONFormatter(logging.Formatter):
             "authentication_rejected", "bad_request", "rate_limited", "other",
         }:
             payload["qstash_error_category"] = qstash_category
+        database_category = getattr(record, "database_error_category", None)
+        if isinstance(database_category, str) and database_category in DATABASE_ERROR_CATEGORIES:
+            payload["database_error_category"] = database_category
         if record.exc_info and record.exc_info[0]:
             payload["exception_type"] = record.exc_info[0].__name__
             if record.name == "django.request" and settings.REGISTRATION_DB_DIAGNOSTICS:
@@ -61,6 +67,7 @@ class SafeJSONFormatter(logging.Formatter):
         payload["registration_operation"] = operation
         if request_id := getattr(request, "request_id", None):
             payload["request_id"] = request_id
+        payload["database_error_category"] = classify_database_error(error)
         if cause := error.__cause__:
             payload["underlying_exception_type"] = type(cause).__name__
             sqlstate = getattr(cause, "sqlstate", None)
@@ -111,6 +118,56 @@ def readiness(request):
             "Readiness dependency failure", extra={"event": "readiness.failed"}, exc_info=True
         )
         response = JsonResponse({"status": "unavailable"}, status=503)
+    else:
+        response = JsonResponse({"status": "ready"})
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_GET
+def preview_database_readiness(request):
+    expected = settings.VERCEL_AUTOMATION_BYPASS_SECRET
+    supplied = request.headers.get("x-vercel-protection-bypass", "")
+    if (
+        not settings.QSTASH_MAIL_PREVIEW_ENABLED
+        or not settings.REGISTRATION_DB_DIAGNOSTICS
+        or not expected
+        or not supplied
+        or not compare_digest(supplied, expected)
+    ):
+        response = JsonResponse({"status": "unavailable"}, status=404)
+        response["Cache-Control"] = "no-store"
+        return response
+
+    category = None
+    try:
+        if connection.vendor != "postgresql":
+            category = "other"
+        else:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                if cursor.fetchone() != (1,):
+                    category = "other"
+    except Exception as error:
+        category = classify_database_error(error)
+    finally:
+        try:
+            connection.close()
+        except Exception as error:
+            category = category or classify_database_error(error)
+
+    if category:
+        logger.error(
+            "Preview database readiness failed",
+            extra={
+                "event": "preview.database_readiness_failed",
+                "request_id": getattr(request, "request_id", None),
+                "database_error_category": category,
+            },
+        )
+        response = JsonResponse(
+            {"status": "unavailable", "database_error_category": category}, status=503
+        )
     else:
         response = JsonResponse({"status": "ready"})
     response["Cache-Control"] = "no-store"

@@ -10,6 +10,7 @@ Placeholders show Django converters. Routes can accept form actions at the same 
 | --- | --- |
 | ``/``, ``/media/landing-film/`` | Public landing and range-enabled film. |
 | ``/healthz/``, ``/readyz/`` | Public liveness and PostgreSQL/Redis readiness. |
+| ``/internal/preview/database-ready/`` | Protected ``update`` Preview only. Requires Vercel bypass authentication; runs read-only ``SELECT 1`` and reports safe status/category, not migration state. |
 | ``/register/``, ``/login/`` | Public forms with CSRF on writes. New accounts can sign in immediately. |
 | ``/password-reset/``, ``/password-reset/done/``, ``/password-reset/<uidb64>/<token>/``, ``/password-reset/complete/`` | Django password recovery. |
 | ``POST /auth/google/start/``, ``GET /auth/google/callback/`` | Configured OIDC start and callback. |

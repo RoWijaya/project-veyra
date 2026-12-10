@@ -16,6 +16,8 @@ All four workers accept ``--once`` for a single cycle and ``--interval`` for pol
 
 ``GET /healthz/`` reports liveness. ``GET /readyz/`` runs a PostgreSQL query and Redis PING. It returns 503 with a generic unavailable status if either dependency fails. It does not verify workers, migration level, email, or payment-provider connectivity.
 
+For a database-only Preview check, ``GET /internal/preview/database-ready/`` is enabled only on the protected ``update`` Preview while ``REGISTRATION_DB_DIAGNOSTICS`` is enabled. It also requires the configured Vercel protection-bypass header. It runs only ``SELECT 1``, closes the database connection, and returns a generic status plus an allowlisted error category. It does not check migration state. Use ``vercel curl /internal/preview/database-ready/ --deployment <preview-deployment>`` from an authorized Vercel CLI session; never put the bypass token in a URL or log.
+
 ## Logging and triage
 
 - Use the response's ``X-Request-ID``, timestamp and route pattern to locate ``request.completed``. Allowlisted app events carry method, route pattern, duration and status without raw paths, request bodies, tokens, or arbitrary exception text. Keep reverse proxy access logs and debug console mail private.

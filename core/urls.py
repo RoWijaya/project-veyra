@@ -5,7 +5,7 @@ from django.urls import path
 
 from . import customer_views, device_views, identity_views, media_views, modifier_views, ordering_views, views, voucher_views
 from .receipt_views import order_history, order_receipt, order_refunds
-from .observability import readiness
+from .observability import preview_database_readiness, readiness
 
 from . import billing_views, catalog_views, purchasing_views
 from .qstash_views import qstash_account_mail
@@ -56,6 +56,11 @@ urlpatterns = [
     path("media/landing-film/", views.landing_film, name="landing_film"),
     path("healthz/", views.healthz, name="healthz"),
     path("readyz/", readiness, name="readiness"),
+    path(
+        "internal/preview/database-ready/",
+        preview_database_readiness,
+        name="preview_database_readiness",
+    ),
     path("register/", views.register, name="register"),
     path("login/", views.sign_in, name="login"),
     path("logout/", views.sign_out, name="logout"),
