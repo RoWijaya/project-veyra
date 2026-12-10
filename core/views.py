@@ -82,6 +82,7 @@ from .models import (
 from .modifiers import modifier_catalog, submitted_options
 from .page_errors import access_restricted
 from .account_rate_limit import account_attempt_count, log_account_cache_failure
+from .client_ip import client_ip
 from .account_mail import send_account_email
 from .permissions import (
     ORDER_TRACKING_MAX_AGE,
@@ -243,7 +244,11 @@ def sign_in(request):
         next_url = ""
     if request.method == "POST":
         email = request.POST.get("email", "").strip().lower()
-        ip = request.META.get("REMOTE_ADDR", "unknown")
+        ip = client_ip(
+            request.META.get("REMOTE_ADDR"),
+            request.META.get("HTTP_X_FORWARDED_FOR"),
+            settings.TRUSTED_PROXY_NETWORKS,
+        )
         attempt_key = "login:" + hashlib.sha256(f"{ip}:{email}".encode()).hexdigest()
         attempts = account_attempt_count(request, attempt_key)
         if attempts is None:

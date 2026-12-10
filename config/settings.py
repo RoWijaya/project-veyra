@@ -1,11 +1,13 @@
 import os
 from ipaddress import ip_network
 from pathlib import Path
-from ssl import PROTOCOL_TLS_CLIENT, SSLError, SSLContext
+from ssl import PROTOCOL_TLS_CLIENT, SSLContext, SSLError
 from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, unquote, urlparse
 
 import django
+
+from config.security_settings import env_bool_value, validate_database_security, validate_redis_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 try:
@@ -17,12 +19,12 @@ except ImportError:
 
 
 def env_bool(name, default=False):
-    return os.environ.get(name, str(default)).lower() in {"1", "true", "yes"}
+    return env_bool_value(os.environ.get(name), default)
 
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-insecure-key-change-before-deploy")
 SECRET_KEY_FALLBACKS = [key.strip() for key in os.getenv("DJANGO_SECRET_KEY_FALLBACKS", "").split(",") if key.strip()]
-DEBUG = env_bool("DJANGO_DEBUG", True)
+DEBUG = env_bool("DJANGO_DEBUG", False)
 if not DEBUG and (
     SECRET_KEY == "dev-only-insecure-key-change-before-deploy" or len(SECRET_KEY) < 40
 ):
@@ -38,6 +40,15 @@ CSRF_TRUSTED_ORIGINS = [
 
 # Uvicorn authenticates the direct proxy peer before setting the ASGI scheme.
 TRUSTED_PROXY_IPS = os.getenv("VEYRA_TRUSTED_PROXY_IPS", "127.0.0.1,::1")
+try:
+    TRUSTED_PROXY_NETWORKS = [
+        ip_network(value.strip(), strict=False)
+        for value in TRUSTED_PROXY_IPS.split(",") if value.strip()
+    ]
+except ValueError:
+    raise RuntimeError("List only approved proxy IP addresses in VEYRA_TRUSTED_PROXY_IPS.") from None
+if not TRUSTED_PROXY_NETWORKS or any(proxy.prefixlen == 0 for proxy in TRUSTED_PROXY_NETWORKS):
+    raise RuntimeError("Do not trust forwarded headers from all addresses.")
 if not DEBUG:
     if not ALLOWED_HOSTS or any(host.startswith(".") or "*" in host for host in ALLOWED_HOSTS):
         raise RuntimeError("Set exact DJANGO_ALLOWED_HOSTS outside development.")
@@ -45,12 +56,6 @@ if not DEBUG:
            or urlparse(origin).path or urlparse(origin).username or urlparse(origin).query
            or urlparse(origin).fragment for origin in CSRF_TRUSTED_ORIGINS):
         raise RuntimeError("Use exact HTTPS DJANGO_CSRF_TRUSTED_ORIGINS outside development.")
-    try:
-        proxies = [ip_network(value.strip(), strict=False) for value in TRUSTED_PROXY_IPS.split(",")]
-    except ValueError:
-        raise RuntimeError("List only approved proxy IP addresses in VEYRA_TRUSTED_PROXY_IPS.") from None
-    if any(proxy.prefixlen == 0 for proxy in proxies):
-        raise RuntimeError("Do not trust forwarded headers from all addresses.")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -99,6 +104,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+validate_redis_url(REDIS_URL, vercel=os.getenv("VERCEL") == "1")
 REGISTRATION_DB_DIAGNOSTICS = (
     os.getenv("VERCEL_ENV") == "preview" and env_bool("REGISTRATION_DB_DIAGNOSTICS", False)
 )
@@ -193,6 +199,9 @@ else:
             "OPTIONS": db_options,
         }
     }
+    validate_database_security(
+        DATABASES["default"]["HOST"], db_options, vercel=os.getenv("VERCEL") == "1"
+    )
 
 AUTH_USER_MODEL = "core.User"
 AUTH_PASSWORD_VALIDATORS = [

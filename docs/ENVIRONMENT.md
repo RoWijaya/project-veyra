@@ -8,14 +8,14 @@ For boolean settings, ``1``, ``true``, and ``yes`` enable the setting, case inse
 
 | Variable | When needed | Format and local default | Sensitive |
 | --- | --- | --- | --- |
-| ``DJANGO_DEBUG`` | Set for hosted environments | Boolean, defaults true. Set false for hosted services. | No |
+| ``DJANGO_DEBUG`` | Local development only | Boolean, defaults false. Set true explicitly in a private local development environment. Missing, empty, or malformed values stay false. | No |
 | ``DJANGO_SECRET_KEY`` | Required outside debug | Random string of at least 40 characters in non-debug mode. The built-in fallback and example are for local development only. | Yes |
 | ``DJANGO_SECRET_KEY_FALLBACKS`` | Signing-key rotation and recovery | Comma-separated previous secrets retained for signatures and encrypted pending password-recovery recipients. | Yes |
 | ``DJANGO_ALLOWED_HOSTS`` | Set outside localhost | Comma-separated hostnames, no schemes. Default ``localhost,127.0.0.1``. | No |
 | ``DJANGO_CSRF_TRUSTED_ORIGINS`` | Optional trusted requesting origins | Comma-separated origins with schemes. Default blank. Use HTTPS for hosted origins. | No |
 | ``DJANGO_HSTS_SECONDS`` | Non-debug mode | Positive integer seconds, default 3600. Includes subdomains. | No |
-| ``DATABASE_URL`` | PostgreSQL for normal operation and integration tests | ``postgresql://`` or ``postgres://`` URI. Local default matches Compose. Supports ``sslmode``, ``sslrootcert`` and ``connect_timeout``. Default connect timeout 5 seconds. Percent-encode delimiter characters in credentials. | Yes when authenticated |
-| ``REDIS_URL`` | Channels, readiness, and non-debug cache | ``redis://`` locally, authenticated ``rediss://`` with TLS for hosting. Channels/readiness default to Redis database 0. The non-debug cache falls back to database 1 if unset. An explicit URL applies to both. | Yes when authenticated |
+| ``DATABASE_URL`` | PostgreSQL for normal operation and integration tests | ``postgresql://`` or ``postgres://`` URI. Remote hosts require ``sslmode=verify-full``. A configured ``sslrootcert`` must be an absolute path to a valid certificate; without one, the system trust store is used. Local loopback and the non-Vercel Compose service name ``postgres`` may use local transport. Default connect timeout 5 seconds. Percent-encode delimiter characters in credentials. | Yes when authenticated |
+| ``REDIS_URL`` | Channels, readiness, and non-debug cache | Remote hosts require ``rediss://`` with TLS. Plain ``redis://`` is limited to loopback or the non-Vercel Compose service name ``redis``; Vercel always requires TLS. Channels/readiness use database 0. The non-debug cache falls back to database 1 if unset. An explicit URL applies to both. | Yes when authenticated |
 | ``DJANGO_SQLITE_TEST`` | Optional test-only shortcut | Boolean, default false. Uses in-memory SQLite and in-memory Channels. Use in debug mode for quick checks. | No |
 | ``QSTASH_MAIL_ENABLED`` | Vercel ``update`` branch Preview dispatch | Boolean. Enabled only when ``VERCEL_ENV=preview``, ``VERCEL_GIT_COMMIT_REF=update``, and this value is true. Default false. | No |
 | ``QSTASH_TOKEN`` | Publishing account-mail wake-ups to QStash | Preview-only QStash API bearer token. | Yes |
@@ -23,7 +23,7 @@ For boolean settings, ``1``, ``true``, and ``yes`` enable the setting, case inse
 | ``QSTASH_NEXT_SIGNING_KEY`` | Verify QStash callbacks during key rotation | Next QStash request-signing key. Preview only. | Yes |
 | ``QSTASH_ENDPOINT_URL`` | Publish and verify QStash callback destination | Exact HTTPS Preview URL ending ``/internal/qstash/account-mail/``. Must match QStash's destination URL. | No |
 | ``QSTASH_URL`` | Optional QStash API endpoint override | HTTPS QStash endpoint. Defaults to ``https://qstash.upstash.io``. | No |
-| ``VERCEL_AUTOMATION_BYPASS_SECRET`` | Immediate QStash callbacks to protected Preview deployments | Vercel Deployment Protection Automation bypass token. Read only on Preview branch ``update`` and forwarded through QStash as ``x-vercel-protection-bypass``. | Yes |
+| ``VERCEL_AUTOMATION_BYPASS_SECRET`` | Immediate QStash callbacks to protected Preview deployments | Vercel Deployment Protection Automation bypass token. Configure only in Preview for branch ``update``. Read only there and forwarded through QStash as ``x-vercel-protection-bypass``. If absent, immediate publishing safely skips; the scheduled sweep remains the recovery path. | Yes |
 | ``DJANGO_SETTINGS_MODULE`` | Django framework override | Defaults to ``config.settings`` in project entrypoints. | No |
 | ``PORT`` | Docker listener override | Integer TCP port, default 8000 in the container command. | No |
 
@@ -48,7 +48,7 @@ Set `REGISTRATION_DB_DIAGNOSTICS=1` for Preview and enable Vercel system environ
 | `VEYRA_STAGE_POSTGRES_PASSWORD` | Separate staging database password. Keep the app `DATABASE_URL` consistent with the internal `postgres` service. |
 | `VEYRA_STAGE_PORT` | Host loopback listener for the trusted HTTPS proxy. Defaults to 8010. |
 
-The staging manifest injects non-debug mode and `redis://redis:6379/0` for internal Compose services. The development Compose file publishes only IPv4 loopback addresses.
+The staging manifest injects non-debug mode and `redis://redis:6379/0` for its internal Compose service network. That exact `redis` alias is the documented plaintext exception outside Vercel; use TLS for hosted Redis providers. The development Compose file publishes only IPv4 loopback addresses.
 
 ## Identity and email
 
@@ -99,7 +99,7 @@ New writes use the primary key. Previously written records can use any configure
 
 | Variable | Purpose | Secret |
 | --- | --- | --- |
-| VEYRA_TRUSTED_PROXY_IPS | Exact trusted direct proxy peers or dedicated proxy networks. Defaults to loopback. No all-address entries. Include the container loopback health-probe peer. | No |
+| VEYRA_TRUSTED_PROXY_IPS | Exact trusted direct proxy peers or dedicated proxy networks used by Uvicorn and login rate limiting. Defaults to loopback. No all-address entries. Include the container loopback health-probe peer. | No |
 | VEYRA_WORKER_INSTANCE_ID | Unique per worker replica of the same type. Defaults to the container hostname. | No |
 | MIDTRANS_LEGACY_SIGNING_CONNECTIONS | Comma-separated exact IDs for authorized legacy tenant connections. Blank disables fallback. | No |
 | VEYRA_BILLING_MIDTRANS_ALLOW_LEGACY_SIGNATURE | Opt in to legacy platform notifications for a drain, separate from tenant compatibility. Default false. | No |
@@ -108,3 +108,5 @@ New writes use the primary key. Previously written records can use any configure
 | VEYRA_BILLING_MIDTRANS_PREVIOUS_SIGNATURE_SECRET_KEY | Prior platform signing material for an approved cutover. | Yes |
 | VEYRA_BILLING_MIDTRANS_ROTATED_AT | Platform cutover time with a timezone offset. | No |
 | VEYRA_BILLING_MIDTRANS_PREVIOUS_SIGNATURE_UNTIL | Prior signing key deadline with a timezone offset. Maximum window is 30 days. | No |
+
+Login throttling ignores ``X-Forwarded-For`` unless ``REMOTE_ADDR`` belongs to ``VEYRA_TRUSTED_PROXY_IPS``. Configure ingress to append the actual client address or overwrite client-supplied forwarding headers. Invalid or missing addresses fall back to a shared ``unknown`` counter.
