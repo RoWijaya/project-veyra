@@ -68,6 +68,18 @@ The browser checks used the disposable [builder fixture](ORDERING-PAGE-BUILDER.m
 
 [UI handoff](UI-DESIGN-HANDOFF.md) · [Release evidence history](RELEASE-HISTORY.md) · [Feature inventory](FEATURE-STATUS.md)
 
+## Full suite revalidation, 2026-12-10
+
+The complete Django suite passed **303 tests in 456.651 seconds**: 303 passed, 0 failed, 0 errors, and 0 skipped. It ran with Python 3.14.7, Django 6.1.3, PostgreSQL 17, and Redis 7. The runner used `DJANGO_SQLITE_TEST=0`, explicit loopback database/Redis URLs, console email, and disabled provider publishing.
+
+The test services used a unique Docker Compose project, tmpfs data directories, and random loopback ports. No existing container or volume was used. The suite created and removed Django's disposable test database. Hosted Supabase, Upstash, SMTP, Google, payment providers, QStash, Vercel, and Production were not contacted.
+
+Additional checks passed: `manage.py check`; migration drift check; `migrate --noinput` and `showmigrations --plan` on the disposable PostgreSQL database (62 applied, 0 pending); `check_realtime`; `check_staging_web` against a local Uvicorn server; and `check_operational_queues` on an empty disposable database. The focused Redis-backed account-counter test passed with production cache settings. `pip check` found no broken requirements.
+
+`manage.py check --deploy` had one advisory, `security.W021`, because HSTS preload is not enabled. The application did not enable preload without domain-owner review. Full-repository Ruff reported 1,069 style findings, mostly line length; no mass autofix was applied. `pip-audit`, Semgrep, and Bandit were unavailable in this environment. A previous pinned-direct dependency scan is historical evidence, not a scan performed in this run.
+
+An initial full-suite attempt used `DJANGO_DEBUG=0` and produced 206 failures and 31 errors. It used production-style redirects instead of the project's local test mode. No source changes occurred between attempts. The suite was rerun with `DJANGO_DEBUG=1` and passed all 303 tests. The failed invocation is recorded as a test-configuration mismatch, not hidden or counted as the final result.
+
 ## Priority 0 implementation 2026-11-26
 
 Baseline on `update` at `698ea190a7c799821d5c46bd0502893d5dd2194d` passed 234 tests in 177.853 seconds before code edits. The first launch reached database setup before Docker was available. The clean rerun used PostgreSQL 17.12 and Redis 7.4.12. The same services, with verified Windows loopback bindings, ran the final suite against a disposable database. Existing regression coverage was retained. The format-check test now asserts the intentionally corrected eligibility behavior.

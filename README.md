@@ -88,8 +88,10 @@ Django creates an isolated test database. Use local PostgreSQL and Redis for int
 
 | Need | Start here |
 | --- | --- |
-| Requirements and release status | [Product requirements](docs/PRD.md), [feature status](docs/FEATURE-STATUS.md), [release evidence history](docs/RELEASE-HISTORY.md) |
+| Product and release status | [Project overview](docs/PROJECT-OVERVIEW.md), [feature catalog](docs/FEATURE-CATALOG.md), [product requirements](docs/PRD.md), [release evidence history](docs/RELEASE-HISTORY.md) |
+| Owner and staff workflows | [User guide](docs/USER-GUIDE.md) |
 | Code and interfaces | [Architecture](docs/ARCHITECTURE.md), [database](docs/DATABASE.md), [routes](docs/FEATURES-AND-ROUTES.md), [station API](docs/STATIONS-AND-DEVICE-API.md), [real-time delivery](docs/REALTIME.md) |
-| Security and money | [Security](docs/SECURITY.md), [permissions](docs/permissions.md), [payments and billing](docs/PAYMENTS.md) |
-| Development and operations | [Development](docs/DEVELOPMENT.md), [configuration](docs/ENVIRONMENT.md), [testing](docs/TESTING.md), [deployment](docs/DEPLOYMENT.md), [operations](docs/OPERATIONS.md), [integrations](docs/INTEGRATIONS.md) |
+| Security and money | [Security](docs/SECURITY.md), [permissions](docs/permissions.md), [payments and billing](docs/PAYMENTS.md), [integration reference](docs/INTEGRATION-REFERENCE.md) |
+| Development and operations | [Development](docs/DEVELOPMENT.md), [installation](docs/INSTALLATION-AND-SETUP.md), [configuration](docs/ENVIRONMENT.md), [testing](docs/TESTING.md), [deployment guide](docs/DEPLOYMENT-GUIDE.md), [operations](docs/OPERATIONS.md), [integrations](docs/INTEGRATIONS.md) |
+| Assessment and submission | [Production-readiness audit](docs/PRODUCTION-READINESS-AUDIT-2026-12-10.md), [remediation report](docs/REMEDIATION-REPORT-2026-12-10.md), [submission checklist](docs/SUBMISSION-CHECKLIST.md), [video script](docs/VIDEO-DEMONSTRATION-SCRIPT.md) |
 | Design and storefront | [UI handoff](docs/UI-DESIGN-HANDOFF.md), [Ordering Page Builder](docs/ORDERING-PAGE-BUILDER.md), [landing film](docs/landing-cinematic-workflow.md) |

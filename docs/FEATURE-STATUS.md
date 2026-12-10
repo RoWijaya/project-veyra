@@ -72,4 +72,4 @@ This is the current implementation inventory, checked on 2026-12-10. [Product re
 
 ## Current verification boundary
 
-The High-priority audit remediation reran the 231-test suite on local PostgreSQL and Redis, including 16 new regressions. [Remediation results](AUDIT-REMEDIATION.md) The prior 38-route browser polish matrix and workflow runs remain dated evidence. Provider mocks, a local container build, and prepared staging instructions establish specific local behavior. Live production acceptance remains open. [Verification details](TESTING.md) · [Deployment gates](DEPLOYMENT.md)
+The 2026-12-10 revalidation passed all 303 Django tests on isolated PostgreSQL 17 and Redis 7. Django checks, migration drift, and actual Channels group delivery passed. The Redis-backed account-counter regression also passed separately with production cache settings. The older 231-test result and 38-route browser matrix remain dated history, not the current suite count. Provider mocks and local browser evidence do not establish hosted acceptance. [Current verification](TESTING.md#full-suite-revalidation-2026-12-10) · [Deployment gates](DEPLOYMENT.md)
