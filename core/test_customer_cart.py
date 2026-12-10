@@ -10,7 +10,7 @@ from django.core import signing
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
-from .models import Category, DiningTable, Membership, Product, Promotion, RecipeLine, User
+from .models import Category, DiningTable, Membership, OrderingPage, Product, Promotion, RecipeLine, User
 from .services import create_business, create_inventory_item, create_location, save_payment_connection
 
 
@@ -196,6 +196,35 @@ class CustomerCartTests(TestCase):
         pos = self.client.get("/app/cart-cafe/pos/")
         self.assertContains(pos, "Rp 20000")
         self.assertContains(pos, 'name="quantity_%s"' % self.product.pk)
+
+    def test_guest_menu_groups_available_products_in_configured_category_order(self):
+        first = Category.objects.create(business=self.business, name="First", sort_order=1)
+        second = Category.objects.create(business=self.business, name="Second", sort_order=2)
+        hidden = Category.objects.create(business=self.business, name="Hidden")
+        unavailable = Category.objects.create(business=self.business, name="Unavailable")
+        Category.objects.create(business=self.business, name="Empty")
+        first_product = Product.objects.create(business=self.business, category=first, name="First item", price=1000)
+        second_product = Product.objects.create(business=self.business, category=second, name="Second item", price=1000)
+        Product.objects.create(business=self.business, category=hidden, name="Hidden item", price=1000)
+        Product.objects.create(business=self.business, category=unavailable, name="Unavailable item", price=1000, active=False)
+        OrderingPage.objects.create(business=self.business, appearance={
+            "category_order": [second.pk, first.pk],
+            "hidden_categories": [str(hidden.pk)],
+        })
+
+        response = self.client.get(self.menu)
+
+        self.assertEqual(
+            [(section["name"], [product.name for product in section["products"]])
+             for section in response.context["menu_sections"]],
+            [("Second", [second_product.name]), ("First", [first_product.name]),
+             ("Uncategorized", [self.product.name])],
+        )
+        self.assertNotContains(response, "Hidden")
+        self.assertNotContains(response, "Unavailable")
+        self.assertNotContains(response, "Empty")
+        self.assertContains(response, 'class="store-category-heading"')
+        self.assertContains(response, "First item")
 
     @override_settings(PAYMENT_CREDENTIALS_ENCRYPTION_KEY=Fernet.generate_key().decode())
     @patch("urllib.request.urlopen")

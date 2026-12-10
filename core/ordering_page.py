@@ -166,9 +166,30 @@ def add_presentation(context, data):
     products.sort(key=lambda item: not item.menu_featured)
     category_ids = {item.category_id for item in products}
     categories = [category for category in context["categories"] if category.pk in category_ids]
+    categories = ordered(categories, data["category_order"], lambda item: item.pk)
+    grouped = {category.pk: [] for category in categories}
+    uncategorized = []
+    other = []
+    for product in products:
+        if product.category_id in grouped:
+            grouped[product.category_id].append(product)
+        elif product.category_id is None:
+            uncategorized.append(product)
+        else:
+            other.append(product)
+    sections = [
+        {"key": f"category-{category.pk}", "name": category.name, "products": grouped[category.pk]}
+        for category in categories
+        if grouped[category.pk]
+    ]
+    if uncategorized:
+        sections.append({"key": "uncategorized", "name": "Uncategorized", "products": uncategorized})
+    if other:
+        sections.append({"key": "other-items", "name": "Other items", "products": other})
     context.update(
         menu_products=products,
-        categories=ordered(categories, data["category_order"], lambda item: item.pk),
+        categories=categories,
+        menu_sections=sections,
         ordering_design=data,
         ordering_colors=menu_colors(data),
         store_name=data["display_name"] or context["business"].name,

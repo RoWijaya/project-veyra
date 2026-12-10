@@ -23,6 +23,9 @@ document.addEventListener("DOMContentLoaded", () => {
       product.hidden = !matches;
       if (matches) count += 1;
     });
+    store.querySelectorAll("[data-menu-category-section]").forEach((section) => {
+      section.hidden = !section.querySelector("[data-menu-product]:not([hidden])");
+    });
     const empty = store.querySelector("[data-menu-empty]");
     if (empty) empty.hidden = count > 0 || products.length === 0;
     const status = store.querySelector("[data-menu-count]");

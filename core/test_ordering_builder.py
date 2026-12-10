@@ -364,8 +364,9 @@ class OrderingBuilderTests(TestCase):
         self.assertNotContains(fragment, '<style nonce=')
         self.assertNotIn("'nonce-", fragment["Content-Security-Policy"])
         self.assertContains(live, "Featured")
-        self.assertLess(
-            live.content.index(b"House espresso"), live.content.index(b"Butter croissant")
+        self.assertEqual(
+            [section["name"] for section in live.context["menu_sections"]],
+            ["Pastry", "Coffee"],
         )
         self.assertNotContains(live, "Secret coffee")
         self.assertNotContains(live, "Inactive item")

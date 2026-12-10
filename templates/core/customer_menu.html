@@ -34,11 +34,14 @@
 </div>
 <p class="sr-only" data-menu-count role="status"></p>
 <section id="menu-products" aria-label="Menu products">
-  <div class="store-products" id="store-products">
-  {% for product in menu_products %}<article class="store-product" id="product-{{ product.pk }}" data-menu-product="{{ product.pk }}" data-name="{{ product.name }}" data-category="{% if product.category.active %}{{ product.category_id }}{% endif %}" data-promotions="{% for promotion in product.price_quote.promotions %}{{ promotion.id }} {% endfor %}">
+  <div id="store-products">
+  {% for section in menu_sections %}<section class="store-menu-section" data-menu-category-section="{{ section.key }}" aria-labelledby="menu-heading-{{ section.key }}">
+    <h2 class="store-category-heading" id="menu-heading-{{ section.key }}">{{ section.name }}</h2>
+    <div class="store-products">
+  {% for product in section.products %}<article class="store-product" id="product-{{ product.pk }}" data-menu-product="{{ product.pk }}" data-name="{{ product.name }}" data-category="{% if product.category.active %}{{ product.category_id }}{% endif %}" data-promotions="{% for promotion in product.price_quote.promotions %}{{ promotion.id }} {% endfor %}">
     {% if ordering_design.show_images and product.image %}<img class="store-product-image" src="{% if is_preview %}{% url 'ordering_preview_product_image' business.slug product.pk %}{% else %}{% url 'guest_product_image' table_token product.pk %}{% endif %}?v={{ product.image.updated_at|date:'U.u' }}" alt="{{ product.image.alt_text }}" width="400" height="300" loading="lazy" data-media-image>{% endif %}
-    <div class="store-product-copy">{% if product.menu_featured %}<p class="store-featured">Featured</p>{% endif %}<div class="store-product-heading"><h2>{{ product.name }}</h2>
-      <p class="store-price">{% if product.price_quote.promotions %}<s>Rp {{ product.price|floatformat:0 }}</s> {% endif %}<strong>Rp {{ product.display_price|floatformat:0 }}</strong></p></div>{% if product.category.active %}<p class="field-hint">{{ product.category.name }}</p>{% endif %}
+    <div class="store-product-copy">{% if product.menu_featured %}<p class="store-featured">Featured</p>{% endif %}<div class="store-product-heading"><h3>{{ product.name }}</h3>
+      <p class="store-price">{% if product.price_quote.promotions %}<s>Rp {{ product.price|floatformat:0 }}</s> {% endif %}<strong>Rp {{ product.display_price|floatformat:0 }}</strong></p></div>
       {% if ordering_design.show_descriptions and product.description %}<p class="store-product-description">{{ product.description }}</p>{% endif %}
       {% if product.price_quote.promotions %}<p class="store-promotion">{% for promotion in product.price_quote.promotions %}{{ promotion.name }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
       <details class="store-product-detail"><summary class="button button-light">View product</summary>
@@ -52,7 +55,9 @@
         {% if is_preview %}</fieldset>{% else %}</form>{% endif %}
       </details>
     </div>
-  </article>{% empty %}<p class="inline-empty">The menu is not available right now. Please ask the team for help.</p>{% endfor %}
+  </article>{% endfor %}
+    </div>
+  </section>{% empty %}<p class="inline-empty">The menu is not available right now. Please ask the team for help.</p>{% endfor %}
   </div>
   <p class="inline-empty" data-menu-empty hidden>No products match. Try another name or category.</p>
 </section>

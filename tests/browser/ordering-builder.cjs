@@ -12,7 +12,7 @@ const palette = {accent:"#105140", background:"#e5effa", text:"#133454", seconda
 const neighborPalette = {accent:"#6d2839", background:"#fff2df", text:"#25222a", secondary:"#5a463d"};
 const responsiveWidths = [320,375,768,1024,1440];
 const samples = {accent:[".store-header","backgroundColor"], background:["body","backgroundColor"],
-  text:[".store-product-heading h2","color"], secondary:[".store-product .field-hint","color"]};
+  text:[".store-product-heading h3","color"], secondary:[".store-product .field-hint","color"]};
 const waitText = (scope, selector, text) => scope.locator(selector).filter({hasText:text}).first().waitFor();
 const asset = (scope, selector) => scope.locator(selector).evaluate(async image => {
   await image.decode();
@@ -121,7 +121,19 @@ async function png(page, color) {
     await asset(page,".store-page-banner");
     await waitText(page,".store-cover-caption h2","Autumn menu");
     await waitText(page,"#store-information p","8 Riverside Road");
-    assert.deepEqual(await page.locator(".store-product-heading h2").allTextContents(),["Iced pandan","Filter coffee"]);
+    assert.deepEqual(await page.locator(".store-category-heading").allTextContents(),
+      ["Single origin coffees","Chilled seasonal drinks"]);
+    assert.deepEqual(await page.locator(".store-product-heading h3").allTextContents(),["Filter coffee","Iced pandan"]);
+    assert.equal(await page.locator(".store-menu-section").nth(0).locator("[data-menu-product]").getAttribute("data-name"),"Filter coffee");
+    await page.getByRole("button",{name:"Single origin coffees",exact:true}).click();
+    assert.equal(await page.locator(".store-menu-section").nth(0).isVisible(),true);
+    assert.equal(await page.locator(".store-menu-section").nth(1).isVisible(),false);
+    const search = page.getByRole("searchbox",{name:"Search the menu"});
+    await search.fill("no matching product");
+    await page.locator("[data-menu-empty]").waitFor({state:"visible"});
+    assert.equal(await page.locator(".store-menu-section:visible").count(),0);
+    await search.clear();
+    await page.getByRole("button",{name:"All categories",exact:true}).click();
     assert.deepEqual(await page.locator("[data-menu-category]:not([data-menu-category=''])").allTextContents(),
       ["Single origin coffees","Chilled seasonal drinks"]);
     assert.equal(await page.locator(".store-product-image").count(),1);
@@ -245,7 +257,7 @@ async function png(page, color) {
     await products.getByRole("checkbox",{name:"Hide Toast"}).check();
     await categories.getByRole("checkbox",{name:"Hide Baked pastries"}).check();
     await updated();
-    assert.deepEqual(await frame.locator(".store-product-heading h2").allTextContents(),["Iced pandan","Filter coffee"]);
+    assert.deepEqual(await frame.locator(".store-product-heading h3").allTextContents(),["Filter coffee","Iced pandan"]);
     assert.equal(await frame.locator(".store-product-image").count(),1);
     await input("show_images").uncheck();
     await input("show_descriptions").uncheck();
