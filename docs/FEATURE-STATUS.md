@@ -1,6 +1,6 @@
 # Veyra feature status
 
-This is the current implementation inventory, checked on 2026-11-25. [Product requirements](PRD.md) describe the target. [Dated release and browser evidence](RELEASE-HISTORY.md) describes prior checkpoints. [Testing](TESTING.md) records current verification and its limits.
+This is the current implementation inventory, checked on 2026-12-10. [Product requirements](PRD.md) describe the target. [Dated release and browser evidence](RELEASE-HISTORY.md) describes prior checkpoints. [Testing](TESTING.md) records current verification and its limits.
 
 [Accounts and Management](#account-and-management) · [Orders and stations](#orders-catalog-and-stations) · [Inventory and finance](#inventory-and-finance) · [Platform and delivery](#platform-quality-and-delivery)
 
@@ -18,7 +18,7 @@ This is the current implementation inventory, checked on 2026-11-25. [Product re
 
 | Feature | Status | Code, evidence and limits |
 | --- | --- | --- |
-| Email registration, verification, resend and password recovery | **Implemented and locally verified** | [Account views](../core/views.py) and [recovery tests](../core/test_account_recovery.py). Registration persists pending verification and delivers through a supervised queue. Worker retry, terminal failure, registration-session verification and cross-browser password creation have local coverage. Hosted delivery is separate. |
+| Immediate email registration and password recovery | **Implemented and locally verified** | [Account views](../core/views.py) create active accounts. Password reset remains queued with durable retries through the account-mail worker. Focused account, QStash, recovery, invitation and MFA regressions passed 45 tests. There is no verification step or verification mail queue. |
 | Google sign-in and explicit linking | **Implemented, external verification pending** | [Identity views](../core/identity_views.py) and [identity tests](../core/test_identity.py) use Authlib and signed simulated Google tokens. Needs an approved Google client and live consent. |
 | TOTP and one-use recovery codes | **Implemented and locally verified** | [Identity](../core/identity.py) uses a dedicated key, reauthentication and replay-resistant counters. Local HTTP/ASGI and prior browser evidence cover setup and challenge. |
 | Additional account controls | **Not implemented** | Passkeys, assisted recovery after total factor loss, session inventory and Google unlinking are absent. |

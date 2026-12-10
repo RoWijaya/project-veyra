@@ -42,6 +42,7 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     username = None
     email = models.EmailField(unique=True)
+    # Retained for historical account records; authentication no longer depends on it.
     email_verified_at = models.DateTimeField(null=True, blank=True)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
@@ -53,6 +54,8 @@ class User(AbstractUser):
 
 
 class VerificationDelivery(models.Model):
+    """Legacy delivery history retained for existing database compatibility."""
+
     class State(models.TextChoices):
         PENDING = "pending", "Awaiting delivery"
         SENDING = "sending", "Delivery in progress"

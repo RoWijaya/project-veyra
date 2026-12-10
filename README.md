@@ -10,7 +10,7 @@ Veyra is a multi-tenant point-of-sale and business operations platform for café
 
 | Area | Current capability |
 | --- | --- |
-| Accounts and businesses | Verify email, recover a password, use authenticator MFA, own or join several businesses, manage locations, and grant collaborators specific permissions. Google sign-in and explicit account linking await live consent verification. |
+| Accounts and businesses | Register and sign in immediately, recover a password, use authenticator MFA, own or join several businesses, manage locations, and grant collaborators specific permissions. Google sign-in and explicit account linking await live consent verification. |
 | Catalog and campaigns | Manage categories, products, photos, reusable modifiers, availability, scheduled prices, banners, and voucher rules. |
 | Guest ordering and branding | Take dine-in orders from signed table QR links and takeaway orders from location links. Guests can edit a cart, choose an available payment method, and privately track status over WebSockets. Owners can preview, publish, unpublish, and restore designs through the Ordering Page Builder. |
 | POS and operations | Create dine-in and takeaway orders, record cash or terminal-card acceptance, issue receipt previews, and advance kitchen and bar orders. Pair restricted devices and manage print jobs. Actual printing needs a compatible client and printer. |
@@ -63,7 +63,7 @@ Wait for both services to report healthy, then apply the migrations and start AS
 .\.venv\Scripts\python.exe -m uvicorn config.asgi:application --reload --no-access-log
 ```
 
-Open [the local app](http://127.0.0.1:8000/). Run the outbox and account mail workers in separate PowerShell windows at the same checkout. Register and open the verification link printed by the account mail worker when using the default development mail backend.
+Open [the local app](http://127.0.0.1:8000/). Run the outbox and account-mail recovery workers in separate PowerShell windows at the same checkout. Register, then sign in with the new account.
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py process_outbox

@@ -24,7 +24,7 @@ The goal is an integrated, secure, production-quality SaaS. Replacing Django tem
 
 | Area | Required behavior | Acceptance boundary |
 |---|---|---|
-| Accounts | Verified registration, resend, password recovery, Google OIDC/linking, sessions, owner/admin MFA, invitations and abuse controls | Unverified and disabled accounts cannot gain access; linking requires verified identity and explicit authorization |
+| Accounts | Immediate registration and login, password recovery, Google OIDC/linking, sessions, owner/admin MFA, invitations and abuse controls | Disabled accounts cannot gain access; Google linking requires a verified provider identity and explicit authorization |
 | Tenant access | Distinct Business, Location, Department, Workspace and assignments; explicit permissions | Foreign tenant objects are rejected; choosing a workspace never grants access |
 | Guest ordering | Signed table menu, variants/modifiers, cart, instructions, independent orders, confirmation and private live tracking | Shared table does not disclose another guest's order; prices are authoritative |
 | POS | Search/categories, cart, customers, discounts/vouchers, cash/digital tender, receipts, history, refunds and shifts | Idempotent checkout and auditable financial corrections |
@@ -47,8 +47,8 @@ The goal is an integrated, secure, production-quality SaaS. Replacing Django tem
 - Recipe stock is deducted when preparation starts and returned on supported cancellation. Append-only movements explain corrections.
 - Cash/card tender is cashier-recorded; QRIS settlement comes from verified callbacks. Card recording does not integrate a terminal.
 - Existing tenants retain grandfathered subscription access; new businesses start a 14-day trial. Missing subscription records do not grant feature access.
-- Verification links expire after 24 hours and are single-use through locked unverified account state. Reuse cannot reactivate a previously verified disabled account.
-- Resend returns the same confirmation for known and unknown addresses. At most one eligible message per address per ten minutes and eight attempts per source IP are processed in that window.
+- Registration creates an active account that can sign in immediately. Account access still respects the active-account flag, password checks, MFA, and login throttling.
+- Password recovery uses a neutral response, rate limits requests, and sends expiring single-use reset links. It does not depend on the retained legacy email-verification timestamp.
 
 ## Non-functional acceptance
 
@@ -159,7 +159,7 @@ Hosted checkout uses Veyra's own platform Midtrans credentials. Verified provide
 
 The landing page introduces Veyra with a browser capture of the working POS and follows restaurant operations from order intake to station handoff and settlement. Product, Operations and Product tour links lead to their corresponding sections. Registration and signed-in entry lead to existing account routes. Product captures use an isolated sample catalog. The desktop tour scrubs with GSAP and ScrollTrigger. Compact screens, reduced-motion preferences and Data Saver keep the content usable through static images and chapters.
 
-Sign-in, registration, password recovery, verification, invitation and authenticator challenge use a shared account layout. Forms use a separate column on wide screens and stack after the explanation on phones. Status pages give the result and the next action. Local return destinations survive navigation between sign-in and registration. Account security separates enrollment, one-time recovery codes and account connections. The enrollment QR must render in the session that started setup and carry private, no-store headers.
+Sign-in, registration, password recovery, invitation and authenticator challenge use a shared account layout. Forms use a separate column on wide screens and stack after the explanation on phones. Status pages give the result and the next action. Local return destinations survive navigation between sign-in and registration. Account security separates enrollment, one-time recovery codes and account connections. The enrollment QR must render in the session that started setup and carry private, no-store headers.
 
 ## Shared form and data presentation
 

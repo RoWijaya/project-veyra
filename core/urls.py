@@ -60,10 +60,8 @@ urlpatterns = [
     path("healthz/", views.healthz, name="healthz"),
     path("readyz/", readiness, name="readiness"),
     path("register/", views.register, name="register"),
-    path("verification/resend/", views.resend_verification, name="resend_verification"),
     path("login/", views.sign_in, name="login"),
     path("logout/", views.sign_out, name="logout"),
-    path("verify/<str:uidb64>/<str:token>/", views.verify_email, name="verify_email"),
     path(
         "password-reset/",
         QueuedPasswordResetView.as_view(

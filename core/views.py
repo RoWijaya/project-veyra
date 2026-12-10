@@ -33,13 +33,9 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from django.utils.encoding import force_str
 from django.utils.http import (
     url_has_allowed_host_and_scheme,
-    urlsafe_base64_decode,
-    urlsafe_base64_encode,
 )
-from django.contrib.auth.forms import SetPasswordForm
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from redis.exceptions import RedisError
@@ -57,7 +53,6 @@ from .forms import (
     RegistrationForm,
     StationForm,
     StockAdjustmentForm,
-    VerificationResendForm,
 )
 from .identity import primary_login
 from .models import (
@@ -86,8 +81,8 @@ from .models import (
 )
 from .modifiers import modifier_catalog, submitted_options
 from .page_errors import access_restricted
-from .account_mail import VERIFICATION_TTL, VerificationDelivery, deliver_in_memory, queue_verification, send_account_email
 from .account_rate_limit import account_attempt_count, log_account_cache_failure
+from .account_mail import send_account_email
 from .permissions import (
     ORDER_TRACKING_MAX_AGE,
     order_for_tracking_cookie,
@@ -200,43 +195,7 @@ def healthz(request):
     return HttpResponse("ok", content_type="text/plain")
 
 
-@require_http_methods(["GET", "POST"])
-def resend_verification(request):
-    next_url = request.POST.get("next") or request.GET.get("next", "")
-    if len(next_url) > 2048 or not url_has_allowed_host_and_scheme(
-        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        next_url = ""
-    form = VerificationResendForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        email = form.cleaned_data["email"].strip().lower()
-        ip = request.META.get("REMOTE_ADDR", "unknown")
-        ip_key = "verification-ip:" + hashlib.sha256(ip.encode()).hexdigest()
-        attempts = account_attempt_count(request, ip_key)
-        if attempts is None:
-            return render(request, "500.html", status=503)
-        email_key = "verification-email:" + hashlib.sha256(email.encode()).hexdigest()
-        try:
-            may_resend = attempts <= 8 and cache.add(email_key, True, 600)
-        except (RedisError, ValueError) as error:
-            log_account_cache_failure(request, "resend_email_add", error)
-            return render(request, "500.html", status=503)
-        if may_resend:
-            user = User.objects.filter(email=email, is_active=False, email_verified_at__isnull=True).first()
-            if user:
-                delivery = queue_verification(
-                    user_id=user.pk, origin=request.build_absolute_uri("/").rstrip("/"), next_url=next_url, resend=True,
-                )
-                deliver_in_memory(delivery)
-        return render(request, "core/registered.html", {"next_url": next_url})
-    return render(request, "core/auth.html", {
-        "form": form, "title": "Resend verification email", "next_url": next_url,
-    })
-
-
 def register(request):
-    if request.method == "POST" and "email" in request.POST and not {"first_name", "password1", "password2"}.intersection(request.POST):
-        return resend_verification(request)
     next_url = request.POST.get("next") or request.GET.get("next", "")
     if len(next_url) > 2048 or not url_has_allowed_host_and_scheme(
         next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
@@ -245,35 +204,24 @@ def register(request):
     form = RegistrationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save(commit=False)
-        user.is_active = False
-        delivery = None
         operation = "registration.transaction_start"
         try:
             with transaction.atomic():
                 operation = "registration.user_save"
                 user.save()
-                operation = "registration.queue_verification"
-                delivery = queue_verification(
-                    user_id=user.pk, origin=request.build_absolute_uri("/").rstrip("/"), next_url=next_url,
-                )
                 operation = "registration.audit_create"
                 AuditEvent.objects.create(actor=user, action="account.registered")
                 operation = "registration.transaction_commit"
         except IntegrityError:
             if not User.objects.filter(email=user.email).exists():
                 raise
-            request.session.setdefault("pending_verification_user", None)
         except DatabaseError as error:
             if settings.REGISTRATION_DB_DIAGNOSTICS:
                 request.registration_db_failure = (error, operation)
             raise
-        else:
-            request.session["pending_verification_user"] = user.pk
         operation = "registration.session_rotate"
         try:
             request.session.cycle_key()
-            operation = "registration.deliver_in_memory"
-            deliver_in_memory(delivery)
         except DatabaseError as error:
             if settings.REGISTRATION_DB_DIAGNOSTICS:
                 request.registration_db_failure = (error, operation)
@@ -284,47 +232,6 @@ def register(request):
         "core/auth.html",
         {"form": form, "title": "Create your account", "next_url": next_url},
     )
-
-
-@never_cache
-@require_http_methods(["GET", "POST"])
-@transaction.atomic
-def verify_email(request, uidb64, token):
-    try:
-        uid = force_str(urlsafe_base64_decode(uidb64))
-        claim = signing.loads(token, salt="veyra-email-verification", max_age=VERIFICATION_TTL)
-        user_id, generation = claim if isinstance(claim, list) else (claim, None)
-        if str(user_id) != uid:
-            raise signing.BadSignature
-        user = get_object_or_404(User.objects.select_for_update(), pk=uid, email_verified_at__isnull=True, is_active=False)
-        delivery = VerificationDelivery.objects.filter(user=user).first()
-        if generation is None:
-            if delivery and not delivery.accept_legacy_token:
-                raise signing.BadSignature
-        elif not delivery or generation != str(delivery.generation):
-            raise signing.BadSignature
-    except (ValueError, TypeError, signing.BadSignature, Http404):
-        return render(request, "core/verify.html", {"valid": False}, status=400)
-    started_here = request.session.get("pending_verification_user") == user.pk
-    update_fields = ["is_active", "email_verified_at"]
-    if not started_here:
-        form = SetPasswordForm(user, data=request.POST if request.method == "POST" else None)
-        if not form.is_valid():
-            return render(request, "core/verify.html", {"form": form})
-        form.save(commit=False)
-        update_fields.append("password")
-    else:
-        request.session.pop("pending_verification_user", None)
-    user.is_active = True
-    user.email_verified_at = timezone.now()
-    user.save(update_fields=update_fields)
-    AuditEvent.objects.create(actor=user, action="account.email_verified")
-    next_url = request.GET.get("next", "")
-    if url_has_allowed_host_and_scheme(
-        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        return primary_login(request, user, next_url)
-    return render(request, "core/verify.html", {"valid": True})
 
 
 def sign_in(request):
@@ -351,7 +258,7 @@ def sign_in(request):
                 except (RedisError, ValueError) as error:
                     log_account_cache_failure(request, "login_counter_cleanup", error)
                 return primary_login(request, user, next_url or "/app/")
-            error = "Email or password is incorrect. Verify your email before signing in."
+            error = "Email or password is incorrect."
     return render(
         request,
         "core/auth.html",

@@ -15,12 +15,14 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from redis.exceptions import RedisError
 
-from .account_mail import DELIVERY_LEASE, MAX_ATTEMPTS, VERIFICATION_TTL, in_memory_mail, permanent_failure
+from .account_mail import DELIVERY_LEASE, MAX_ATTEMPTS, in_memory_mail, permanent_failure
 from .account_mail import redirect_cipher, send_account_email
 from .account_rate_limit import account_attempt_count, log_account_cache_failure
 from .models import PasswordRecoveryDelivery
 from .observability import logger
 from .qstash_mail import publish_account_mail_wakeup
+
+PASSWORD_RECOVERY_TTL = timedelta(days=1)
 
 
 class QueuedPasswordResetView(PasswordResetView):
@@ -73,7 +75,7 @@ def deliver_password_recovery(delivery_id):
         if delivery is None:
             return
         now = timezone.now()
-        if delivery.attempts >= MAX_ATTEMPTS or delivery.requested_at + timedelta(seconds=VERIFICATION_TTL) <= now:
+        if delivery.attempts >= MAX_ATTEMPTS or delivery.requested_at + PASSWORD_RECOVERY_TTL <= now:
             delivery.finished_at = now
             delivery.failed = True
             delivery.recipient_ciphertext = ""

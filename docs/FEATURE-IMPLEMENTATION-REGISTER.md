@@ -4,12 +4,12 @@ Status snapshot for the 2026-11-25 audit and the 2026-11-26 Priority 0 implement
 
 | Status | Individual features |
 | --- | ---: |
-| Implemented | 98 |
+| Implemented | 96 |
 | Partially implemented | 49 |
 | Missing | 53 |
 | Broken | 0 |
 | Needs verification | 14 |
-| Not applicable | 1 |
+| Not applicable | 3 |
 | **Total** | **215** |
 
 | Priority | Interpretation | Features |
@@ -22,16 +22,16 @@ Status snapshot for the 2026-11-25 audit and the 2026-11-26 Priority 0 implement
 
 | Feature | Domain | Status | Priority | Dependencies | Evidence | Next Action |
 | --- | --- | --- | --- | --- | --- | --- |
-| A01 Email registration | Platform foundation and multi-tenancy | Implemented | P0 | Django sessions, A02 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) | Keep workflow and route delivery through the durable path. |
-| A02 Email ownership verification and resend | Platform foundation and multi-tenancy | Implemented | P0 | A01, K03 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) | Retain remediation and check hosted delivery. |
-| A03 Registration when delivery fails | Platform foundation and multi-tenancy | Implemented | P0 | K04, L10 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) · [Mail](PRODUCT-FEATURE-AUDIT.md#evidence-mail) | Accept hosted delivery and monitor failed verification jobs. |
-| A04 Password sign-in and sign-out | Platform foundation and multi-tenancy | Implemented | P0 | A02, L11 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) | Keep email fallback. |
+| A01 Email registration | Platform foundation and multi-tenancy | Implemented | P0 | Django sessions | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) | Keep signup independent of outbound email. |
+| A02 Email ownership verification and resend | Platform foundation and multi-tenancy | Not applicable | P0 | — | [Decision update](PRODUCT-FEATURE-AUDIT.md#email-verification-retirement) | Permanently discontinued. Legacy schema and records remain for compatibility. |
+| A03 Registration when delivery fails | Platform foundation and multi-tenancy | Not applicable | P0 | — | [Decision update](PRODUCT-FEATURE-AUDIT.md#email-verification-retirement) | Registration no longer depends on email delivery. |
+| A04 Password sign-in and sign-out | Platform foundation and multi-tenancy | Implemented | P0 | Django sessions, L11 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) | Keep email/password login and account security checks. |
 | A05 Google sign-in and explicit linking | Platform foundation and multi-tenancy | Needs verification | P1 | Google OAuth app, A04 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) | Verify approved hosted client before enabling live Google. |
 | A06 Password recovery | Platform foundation and multi-tenancy | Implemented | P0 | A04, K03 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) | Keep existing reset and test with hosted delivery. |
 | A07 Session security and termination | Platform foundation and multi-tenancy | Implemented | P0 | Django sessions, L01 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) · [Security](PRODUCT-FEATURE-AUDIT.md#evidence-security) | Retain posture, add session inventory when justified. |
 | A08 Authenticator MFA and recovery codes | Platform foundation and multi-tenancy | Implemented | P0 | A07, L06 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) | Define audited assisted recovery before pilot support. |
 | A09 Passkeys | Platform foundation and multi-tenancy | Missing | P2 | A07, L05 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) | Add as an optional stronger factor. |
-| A10 User profile management | Platform foundation and multi-tenancy | Partially implemented | P2 | A02, A07 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) · [Tenants](PRODUCT-FEATURE-AUDIT.md#evidence-tenants) | Build minimal account profile and change history. |
+| A10 User profile management | Platform foundation and multi-tenancy | Partially implemented | P2 | A07 | [Identity](PRODUCT-FEATURE-AUDIT.md#evidence-identity) · [Tenants](PRODUCT-FEATURE-AUDIT.md#evidence-tenants) | Build minimal account profile and change history. |
 | A11 Multiple businesses per user and switcher | Platform foundation and multi-tenancy | Implemented | P0 | A14, B05 | [Tenants](PRODUCT-FEATURE-AUDIT.md#evidence-tenants) | Reuse current membership business resolver. |
 | A12 Business creation and initial onboarding | Platform foundation and multi-tenancy | Implemented | P1 | A14, A20 | [Tenants](PRODUCT-FEATURE-AUDIT.md#evidence-tenants) · [Billing](PRODUCT-FEATURE-AUDIT.md#evidence-billing) | Retain creation and add module configuration later. |
 | A13 Workspace selection | Platform foundation and multi-tenancy | Partially implemented | P2 | B08, C08 | [Tenants](PRODUCT-FEATURE-AUDIT.md#evidence-tenants) · [Org](PRODUCT-FEATURE-AUDIT.md#evidence-org) | Prototype scoped views after location policy is unified. |

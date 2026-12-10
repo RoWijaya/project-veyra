@@ -10,7 +10,7 @@ For boolean settings, ``1``, ``true``, and ``yes`` enable the setting, case inse
 | --- | --- | --- | --- |
 | ``DJANGO_DEBUG`` | Set for hosted environments | Boolean, defaults true. Set false for hosted services. | No |
 | ``DJANGO_SECRET_KEY`` | Required outside debug | Random string of at least 40 characters in non-debug mode. The built-in fallback and example are for local development only. | Yes |
-| ``DJANGO_SECRET_KEY_FALLBACKS`` | Signing-key rotation and recovery | Comma-separated previous secrets retained for signatures and queued verification redirects. | Yes |
+| ``DJANGO_SECRET_KEY_FALLBACKS`` | Signing-key rotation and recovery | Comma-separated previous secrets retained for signatures and encrypted pending password-recovery recipients. | Yes |
 | ``DJANGO_ALLOWED_HOSTS`` | Set outside localhost | Comma-separated hostnames, no schemes. Default ``localhost,127.0.0.1``. | No |
 | ``DJANGO_CSRF_TRUSTED_ORIGINS`` | Optional trusted requesting origins | Comma-separated origins with schemes. Default blank. Use HTTPS for hosted origins. | No |
 | ``DJANGO_HSTS_SECONDS`` | Non-debug mode | Positive integer seconds, default 3600. Includes subdomains. | No |
@@ -57,7 +57,7 @@ The staging manifest injects non-debug mode and `redis://redis:6379/0` for inter
 | ``GOOGLE_CLIENT_ID`` | Google OIDC with both values below | OAuth web-client identifier. Default blank. | Public identifier |
 | ``GOOGLE_CLIENT_SECRET`` | Google OIDC | OAuth client secret. Default blank. | Yes |
 | ``GOOGLE_REDIRECT_URI`` | Google OIDC | Exact registered callback. Default blank. The example uses ``http://127.0.0.1:8000/auth/google/callback/``. | No |
-| ``ACCOUNT_SECURITY_ENCRYPTION_KEY`` | Authenticator setup and verification | Stable Fernet key. Default blank. Use a separate key from payment encryption. | Yes |
+| ``ACCOUNT_SECURITY_ENCRYPTION_KEY`` | Authenticator setup and TOTP verification | Stable Fernet key. Default blank. Use a separate key from payment encryption. | Yes |
 | ``ACCOUNT_SECURITY_ENCRYPTION_FALLBACK_KEYS`` | MFA key rotation and recovery | Comma-separated keys that can decrypt records written by retired primary keys. | Yes |
 | ``MFA_REQUIRE_PRIVILEGED`` | To override privileged enrollment behavior | Boolean. Defaults true outside debug, false in debug. Enrolled users always require MFA. | No |
 | ``DEFAULT_FROM_EMAIL`` | Authorized account email sender | Address or display name and address. Default ``Veyra <accounts@veyra.app>``. | No |
@@ -69,11 +69,11 @@ The staging manifest injects non-debug mode and `redis://redis:6379/0` for inter
 | ``EMAIL_USE_TLS`` | SMTP STARTTLS | Boolean, default false. Mutually exclusive with implicit TLS. | No |
 | ``EMAIL_USE_SSL`` | SMTP implicit TLS | Boolean, default false. Mutually exclusive with STARTTLS. | No |
 
-Without Resend, debug mode uses the console backend and non-debug mode uses SMTP. Run the account mail worker to deliver queued verification messages. Local console mail contains verification and recovery links. Keep that output private.
+Without Resend, debug mode uses the console backend and non-debug mode uses SMTP. Run the account-mail worker to deliver queued password-recovery messages. Local console mail may contain password-reset and invitation links. Keep that output private.
 
 ### QStash mail dispatch on Vercel Preview
 
-See [the staging QStash runbook](QSTASH-STAGING.md). Vercel Preview publishes a signed QStash wake-up after the existing PostgreSQL delivery row commits. A five-minute QStash schedule sweeps the same durable queues if publishing fails or a row predates the integration. The signed endpoint processes at most three due messages per request, across verification and password recovery. It uses the existing database claim and lease logic. The endpoint is disabled unless ``VERCEL_ENV=preview`` and ``QSTASH_MAIL_ENABLED=1``.
+See [the staging QStash runbook](QSTASH-STAGING.md). Vercel Preview publishes a signed QStash wake-up after a password-recovery delivery row commits. A five-minute schedule sweeps the same durable queue if publishing fails or a row predates the integration. The signed endpoint processes at most three due recovery messages per request and uses existing database claim and lease logic. It is disabled unless ``VERCEL_ENV=preview`` and ``QSTASH_MAIL_ENABLED=1``.
 
 ## Payments and media
 

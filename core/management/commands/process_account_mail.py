@@ -5,7 +5,7 @@ from core.workers import run_worker
 
 
 class Command(BaseCommand):
-    help = "Deliver pending account verification mail with durable retries."
+    help = "Deliver pending password recovery mail with durable retries."
 
     def add_arguments(self, parser):
         parser.add_argument("--once", action="store_true")

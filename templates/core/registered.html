@@ -1,14 +1,13 @@
 {% extends "core/auth_shell.html" %}
-{% block title %}Check your email — Veyra{% endblock %}
+{% block title %}Account ready — Veyra{% endblock %}
 {% block account_layout %}account-state{% endblock %}
 {% block account_heading %}
-<p class="eyebrow">EMAIL VERIFICATION</p>
-<h1 id="account-title">Check your email</h1>
-<p>If the address is eligible, we’ll queue a verification link and retry temporary delivery failures. Check your spam folder or request another email if the link hasn’t arrived.</p>
+<p class="eyebrow">ACCOUNT READY</p>
+<h1 id="account-title">Your account is ready</h1>
+<p>Sign in now to manage your businesses and day-to-day operations.</p>
 {% endblock %}
 {% block account_content %}
 <div class="account-state-actions">
-  <a class="button button-dark" href="{% url 'login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">Back to sign in</a>
-  <a class="account-inline-link" href="{% url 'resend_verification' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">Request another email</a>
+  <a class="button button-dark" href="{% url 'login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">Sign in</a>
 </div>
 {% endblock %}

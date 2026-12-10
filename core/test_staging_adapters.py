@@ -58,7 +58,7 @@ class StagingAdapterTests(TestCase):
         accepted = Mock(status_code=200)
         accepted.json.return_value = {"id": "local-fixture"}
         post.side_effect = [accepted, Mock(status_code=429)]
-        email = EmailMessage("Verify your account", "Synthetic email", "sender@example.invalid", ["guest@example.invalid"])
+        email = EmailMessage("Synthetic account email", "Synthetic email", "sender@example.invalid", ["guest@example.invalid"])
         backend = ResendEmailBackend()
         self.assertEqual(backend.send_messages([email]), 1)
         with self.assertRaisesRegex(OSError, "did not accept"):

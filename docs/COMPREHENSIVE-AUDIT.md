@@ -48,7 +48,7 @@ Representative existing coverage included scoped HTTP and ASGI access, failed/re
 
 | Brief area | Audit result and limits |
 | --- | --- |
-| A. Authentication | Partial. Existing tests exercised registration and resend, verified-email state, password reset, local redirects, TOTP enrollment/use/recovery and simulated OIDC. Browser checked sign-in and password visibility. Live Google/SMTP/Resend and complete session/factor lifecycle acceptance remain open. See findings 010 and 015. |
+| A. Authentication | Historical audit status. It exercised registration, email verification, password reset, local redirects, TOTP enrollment/use/recovery and simulated OIDC. Email verification was permanently retired on 2026-12-10; see [current decision](PRODUCT-FEATURE-AUDIT.md#email-verification-retirement). Current acceptance status is in [STAGING-ACCEPTANCE.md](STAGING-ACCEPTANCE.md). Live Google/SMTP/Resend and complete session/factor lifecycle acceptance remain separate. |
 | B. Multi-tenancy | Locally verified for tested scopes. Business switching and owner/membership separation are present. Existing suites assert business-scoped object access on catalog, purchase, guest media, team, orders and financial paths. No export or supported general business deletion workflow was identified. |
 | C. Roles and workspaces | Partial. Owners and explicit collaborator permissions are implemented. Department and WorkspaceAssignment provide no authorization, and fixed Admin/Manager/Employee hierarchies are absent. Inventory/purchasing location scope has defensive coverage. Station payment location scope has a gap. |
 | D. Catalog | Locally verified for tested flows. Tenant reference resolution, category edits/reassignment, normalized media, required/optional options, locations, server-priced surcharges and order modifier snapshots are covered by HTTP tests. Product availability uses active products and scoped options/pricing. A separate per-location product-availability system and bulk import are absent. |
@@ -107,7 +107,7 @@ Representative existing coverage included scoped HTTP and ASGI access, failed/re
 
 **High · potential · medium confidence · source review only.** Signup persists a password on an inactive record and the later verification view activates that record without an independent credential enrollment step. The design does not show a binding between mailbox proof and the initial credential choice. The potential impact is loss of control of a newly verified identity if the initial enrollment and the mailbox proof are performed by different parties. Account takeover was not demonstrated.
 
-**Remediation and regression.** Review an email-first flow or a verified final credential-enrollment step. Require a clear proof-of-ownership invariant for email, OAuth and invitations. Cover pending account completion, invitation continuity and safe migration of inactive registrations. [Registration and verification](../core/views.py#L245)
+**Historical recommendation, superseded 2026-12-10.** Veyra permanently discontinued email verification. Registration now creates an active account and no longer relies on mail delivery. OAuth provider identity validation and invitation authorization remain separate. No schema migration is planned; legacy account and delivery records remain for compatibility. Current decision: [email verification retirement](PRODUCT-FEATURE-AUDIT.md#email-verification-retirement).
 
 ## Medium findings
 

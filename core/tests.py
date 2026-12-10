@@ -46,6 +46,7 @@ from .models import (
     StockMovement,
     SubscriptionEvent,
     User,
+    VerificationDelivery,
 )
 from .permissions import (
     order_stream_business_id,
@@ -1596,7 +1597,7 @@ class AccountTests(TransactionTestCase):
         self.assertEqual(unsatisfiable.status_code, 416)
         self.assertEqual(unsatisfiable["Content-Range"], f"bytes */{size}")
 
-    def test_registration_requires_email_verification(self):
+    def test_registration_is_immediately_usable_without_verification_delivery(self):
         response = self.client.post(
             "/register/",
             {
@@ -1608,39 +1609,49 @@ class AccountTests(TransactionTestCase):
         )
         self.assertEqual(response.status_code, 200)
         user = User.objects.get(email="new@example.com")
-        self.assertFalse(user.is_active)
-        self.assertEqual(len(mail.outbox), 1)
-        link = mail.outbox[0].body.split("Confirm your email: ", 1)[1]
-        path = urlparse(link).path
-        verify = self.client.get(path)
-        self.assertEqual(verify.status_code, 200)
-        user.refresh_from_db()
         self.assertTrue(user.is_active)
-        self.assertIsNotNone(user.email_verified_at)
+        self.assertTrue(user.has_usable_password())
+        self.assertIsNone(user.email_verified_at)
+        self.assertFalse(VerificationDelivery.objects.exists())
+        self.assertEqual(len(mail.outbox), 0)
+        login = self.client.post(
+            "/login/", {"email": user.email, "password": "Long-Test-Password-8842!safe"}
+        )
+        self.assertEqual(login.status_code, 302)
+        self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
 
     def test_duplicate_registration_response_does_not_confirm_account_exists(self):
         User.objects.create_user("already@example.com", "Long-Test-Password-8843!safe")
-        response = self.client.post("/register/", {"email": "already@example.com"})
+        response = self.client.post(
+            "/register/",
+            {
+                "email": "already@example.com",
+                "first_name": "Existing",
+                "password1": "Long-Test-Password-8843!safe",
+                "password2": "Long-Test-Password-8843!safe",
+            },
+        )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '<h1 id="account-title">Check your email</h1>', html=True)
+        self.assertContains(response, '<h1 id="account-title">Your account is ready</h1>', html=True)
         self.assertNotContains(response, "already@example.com")
 
-    def test_login_requires_verified_account_and_rotates_session(self):
+    def test_login_accepts_existing_active_account_without_verification_timestamp(self):
+        user = User.objects.create_user("login@example.com", "Long-Test-Password-8844!safe")
+        response = self.client.post(
+            "/login/", {"email": user.email, "password": "Long-Test-Password-8844!safe"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
+
+    def test_disabled_account_remains_unable_to_authenticate(self):
         user = User.objects.create_user(
-            "login@example.com", "Long-Test-Password-8844!safe", is_active=False
+            "disabled@example.com", "Long-Test-Password-8844!safe", is_active=False
         )
         response = self.client.post(
             "/login/", {"email": user.email, "password": "Long-Test-Password-8844!safe"}
         )
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("_auth_user_id", self.client.session)
-        user.is_active = True
-        user.save(update_fields=["is_active"])
-        response = self.client.post(
-            "/login/", {"email": user.email, "password": "Long-Test-Password-8844!safe"}
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
 
     def test_login_throttles_repeated_failures_and_logout_requires_post(self):
         cache.clear()
@@ -1687,21 +1698,23 @@ class AccountTests(TransactionTestCase):
         user.refresh_from_db()
         self.assertTrue(user.check_password("Long-Test-Password-8847!safe"))
 
+    @override_settings(MAILERS={"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}})
     def test_team_invitation_email_and_acceptance_flow(self):
         owner = User.objects.create_user("owner@example.com", "Long-Test-Password-8850!safe")
         business = create_business(owner=owner, name="Team Cafe", slug="team-cafe")
         self.client.force_login(owner)
-        response = self.client.post(
-            f"/app/{business.slug}/team/",
-            {
-                "email": "invitee@example.com",
-                "permissions": ["orders.view"],
-            },
-        )
+        with patch("core.views.send_account_email", return_value=1) as send_invitation:
+            response = self.client.post(
+                f"/app/{business.slug}/team/",
+                {
+                    "email": "invitee@example.com",
+                    "permissions": ["orders.view"],
+                },
+            )
         self.assertEqual(response.status_code, 302)
         invitation = Invitation.objects.get(business=business, email="invitee@example.com")
-        self.assertEqual(len(mail.outbox), 1)
-        link = mail.outbox[0].body.split()[-1]
+        send_invitation.assert_called_once()
+        link = send_invitation.call_args.args[1].split()[-1]
         path = urlparse(link).path
         self.client.logout()
         response = self.client.get(path)
@@ -1719,13 +1732,10 @@ class AccountTests(TransactionTestCase):
             },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(mail.outbox), 2)
-        verification_url = urlparse(mail.outbox[1].body.split()[-1])
-        verification_path = verification_url.path + "?" + verification_url.query
-        response = self.client.get(verification_path)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, path)
         invitee = User.objects.get(email="invitee@example.com")
+        self.client.post("/login/", {
+            "email": invitee.email, "password": "Long-Test-Password-8851!safe",
+        })
         self.assertEqual(self.client.get(path).status_code, 200)
         response = self.client.post(path)
         self.assertEqual(response.status_code, 302)

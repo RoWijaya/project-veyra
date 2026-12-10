@@ -16,7 +16,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from core.account_mail import queue_verification, redirect_cipher
+from core.account_mail import redirect_cipher
 from core.identity import account_cipher
 from core.media_services import normalize_image
 from core.models import Authenticator, Business, PasswordRecoveryDelivery, PaymentTransaction, Product, ProductImage, User
@@ -70,8 +70,6 @@ if mode == "seed":
         )
         attempt.refresh_from_db()
         assert attempt.signing_version_id
-        pending = User.objects.create_user("restore-pending@example.invalid", is_active=False)
-        queue_verification(user_id=pending.pk, origin="https://localhost", next_url="/app/")
         PasswordRecoveryDelivery.objects.create(
             origin="https://localhost", recipient_ciphertext=redirect_cipher().encrypt(owner.email.encode()).decode(),
         )

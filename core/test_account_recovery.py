@@ -1,10 +1,8 @@
 import json
 from unittest.mock import patch
-from urllib.parse import urlparse
 from uuid import uuid4
 
 from django.conf import settings
-from django.core import mail
 from django.core.cache import cache, caches
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -14,40 +12,13 @@ from .models import User
 from .observability import SafeJSONFormatter
 
 
-class VerificationRecoveryTests(TestCase):
+class AccountRecoveryTests(TestCase):
     def setUp(self):
         cache.clear()
 
-    def register(self):
-        self.client.post(
-            "/register/",
-            {
-                "email": "recover@example.com",
-                "first_name": "Recover",
-                "password1": "Long-Test-Password-8842!safe",
-                "password2": "Long-Test-Password-8842!safe",
-            },
-        )
-        return urlparse(mail.outbox[-1].body.split("Confirm your email: ", 1)[1]).path
-
-    def test_resend_recovers_unverified_account_without_disclosing_existence(self):
-        self.register()
-        response = self.client.post("/verification/resend/", {"email": "recover@example.com"})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(mail.outbox), 2)
-        unknown = self.client.post("/verification/resend/", {"email": "unknown@example.com"})
-        self.assertEqual(response.content, unknown.content)
-        self.assertEqual(len(mail.outbox), 2)
-        path = urlparse(mail.outbox[-1].body.split("Confirm your email: ", 1)[1]).path
-        self.assertEqual(self.client.get(path).status_code, 200)
-        login = self.client.post(
-            "/login/",
-            {
-                "email": "recover@example.com",
-                "password": "Long-Test-Password-8842!safe",
-            },
-        )
-        self.assertEqual(login.status_code, 302)
+    def test_removed_verification_routes_return_not_found(self):
+        self.assertEqual(self.client.get("/verify/MQ/token/").status_code, 404)
+        self.assertEqual(self.client.post("/verification/resend/", {"email": "recover@example.com"}).status_code, 404)
 
     def test_login_succeeds_when_counter_cleanup_fails(self):
         password = "Long-Test-Password-8842!safe"
@@ -57,84 +28,6 @@ class VerificationRecoveryTests(TestCase):
         self.assertRedirects(response, "/app/", fetch_redirect_response=False)
         self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
 
-    def test_used_verification_link_cannot_reactivate_disabled_account(self):
-        path = self.register()
-        self.assertEqual(self.client.get(path).status_code, 200)
-        user = User.objects.get(email="recover@example.com")
-        user.is_active = False
-        user.save(update_fields=["is_active"])
-        self.assertEqual(self.client.get(path).status_code, 400)
-        self.client.post("/verification/resend/", {"email": user.email})
-        self.assertEqual(len(mail.outbox), 1)
-        response = self.client.post(
-            "/login/",
-            {
-                "email": user.email,
-                "password": "Long-Test-Password-8842!safe",
-            },
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertNotIn("_auth_user_id", self.client.session)
-
-    def test_resend_is_throttled_and_csrf_protected(self):
-        from django.test import Client
-
-        self.register()
-        for _ in range(5):
-            self.client.post("/verification/resend/", {"email": "recover@example.com"})
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertEqual(
-            Client(enforce_csrf_checks=True)
-            .post(
-                "/verification/resend/",
-                {"email": "recover@example.com"},
-            )
-            .status_code,
-            403,
-        )
-
-    def test_resend_recovers_when_counter_disappears_before_increment(self):
-        self.register()
-        with (
-            patch("core.views.cache.add", side_effect=[False, True, True]),
-            patch("core.views.cache.incr", side_effect=ValueError("Missing counter")) as increment,
-        ):
-            response = self.client.post("/verification/resend/", {"email": "recover@example.com"})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(mail.outbox), 2)
-        increment.assert_called_once()
-
-    def test_resend_ip_limit_blocks_a_ninth_attempt_for_a_different_email(self):
-        self.register()
-        for _ in range(8):
-            self.client.post("/verification/resend/", {"email": "unknown@example.com"})
-        response = self.client.post("/verification/resend/", {"email": "recover@example.com"})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(mail.outbox), 1)
-
-    def test_resend_keeps_local_return_path_and_rejects_external_redirect(self):
-        self.register()
-        response = self.client.post(
-            "/verification/resend/",
-            {
-                "email": "recover@example.com",
-                "next": "/app/",
-            },
-        )
-        self.assertEqual(response.status_code, 200)
-        link = urlparse(mail.outbox[-1].body.split("Confirm your email: ", 1)[1])
-        self.assertEqual(link.query, "next=%2Fapp%2F")
-        cache.clear()
-        self.client.post(
-            "/verification/resend/",
-            {
-                "email": "recover@example.com",
-                "next": "https://attacker.invalid/",
-            },
-        )
-        link = urlparse(mail.outbox[-1].body.split("Confirm your email: ", 1)[1])
-        self.assertEqual(link.query, "")
-
 @override_settings(REGISTRATION_DB_DIAGNOSTICS=True)
 class AccountCacheFailureTests(SimpleTestCase):
     @override_settings(CACHES={
@@ -143,9 +36,9 @@ class AccountCacheFailureTests(SimpleTestCase):
             "LOCATION": "REDIS_URL=rediss://private:secret@redis.example.com",
         },
     })
-    def test_resend_malformed_cache_url_fails_closed_with_safe_diagnostics(self):
+    def test_login_malformed_cache_url_fails_closed_with_safe_diagnostics(self):
         with self.assertLogs("veyra.operations", level="WARNING") as logs:
-            response = self.client.post("/verification/resend/", {"email": "recover@example.com"})
+            response = self.client.post("/login/", {"email": "recover@example.com", "password": "test"})
         self.assertEqual(response.status_code, 503)
         line = SafeJSONFormatter().format(logs.records[0])
         payload = json.loads(line)
@@ -186,7 +79,7 @@ class RedisAccountCounterTests(SimpleTestCase):
             "LOCATION": settings.REDIS_URL,
         }}
         key = f"test-account-counter:{uuid4().hex}"
-        request = RequestFactory().post("/verification/resend/")
+        request = RequestFactory().post("/login/")
         with override_settings(CACHES=config):
             backend = caches["default"]
             redis_key = backend.make_and_validate_key(key)

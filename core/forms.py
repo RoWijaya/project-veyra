@@ -26,10 +26,6 @@ from .permissions import (
 )
 
 
-class VerificationResendForm(forms.Form):
-    email = forms.EmailField(widget=forms.EmailInput(attrs={"autocomplete": "email"}))
-
-
 class RegistrationForm(UserCreationForm):
     email = forms.EmailField()
     first_name = forms.CharField(max_length=150)

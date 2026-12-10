@@ -8,16 +8,14 @@ from io import BytesIO
 from threading import Barrier, Event
 from types import SimpleNamespace
 from unittest.mock import patch
-from urllib.parse import urlsplit
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.testing import WebsocketCommunicator
 from cryptography.fernet import Fernet
-from django.core import mail
 from django.db import close_old_connections
-from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
+from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.urls import reverse
 from django.utils import timezone
 
@@ -156,33 +154,6 @@ class CommerceRemediationTests(ShopFixture, TestCase):
         self.assertEqual(acknowledge(retry, "printing").status, "printed")
         self.assertEqual(acknowledge(retry, "printed").printed_at, printed)
         self.assertNotEqual(initial.pk, retry.pk)
-
-
-class SignupRemediationTests(TestCase):
-    def test_email_verification_in_another_browser_can_set_a_new_password(self):
-        self.client.post(reverse("register"), {
-            "email": "registration@example.invalid", "first_name": "New user",
-            "password1": "First-Local-Signup-Password-2026",
-            "password2": "First-Local-Signup-Password-2026",
-        })
-        path = urlsplit(mail.outbox[0].body.split("Confirm your email: ", 1)[1]).path
-        other_browser = Client(enforce_csrf_checks=True)
-        response = other_browser.get(path)
-        self.assertContains(response, "Choose your password")
-        self.assertFalse(User.objects.get(email="registration@example.invalid").is_active)
-        self.assertEqual(other_browser.post(path, {}).status_code, 403)
-        csrf = other_browser.cookies["csrftoken"].value
-        response = other_browser.post(path, {
-            "new_password1": "Verified-Mailbox-Password-2026",
-            "new_password2": "Verified-Mailbox-Password-2026",
-            "csrfmiddlewaretoken": csrf,
-        })
-        self.assertContains(response, "Your email is verified")
-        user = User.objects.get(email="registration@example.invalid")
-        self.assertTrue(user.is_active)
-        self.assertTrue(user.check_password("Verified-Mailbox-Password-2026"))
-        self.assertFalse(user.check_password("First-Local-Signup-Password-2026"))
-        self.assertEqual(other_browser.get(path).status_code, 400)
 
 
 @override_settings(PAYMENT_CREDENTIALS_ENCRYPTION_KEY=Fernet.generate_key().decode())

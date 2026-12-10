@@ -1,16 +1,19 @@
 import json
+from datetime import timedelta
 
 from cryptography.fernet import InvalidToken
 from django.core import signing
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
-from datetime import timedelta
 from pathlib import Path
 
-from core.account_mail import VERIFICATION_TTL, redirect_cipher
+from core.account_mail import redirect_cipher
 from core.identity import account_cipher
 from core.models import Authenticator, PaymentConnection, PaymentSigningVersion, PasswordRecoveryDelivery, VerificationDelivery
 from core.services import _payment_fernet
+from core.password_recovery import PASSWORD_RECOVERY_TTL
+
+LEGACY_VERIFICATION_TTL = timedelta(days=1)
 
 
 class Command(BaseCommand):
@@ -24,17 +27,17 @@ class Command(BaseCommand):
         signing_versions = PaymentSigningVersion.objects.filter(
             revoked_at__isnull=True, valid_until__gt=now,
         ).values_list("ciphertext", flat=True)
-        redirects = VerificationDelivery.objects.filter(
-            state__in=("pending", "sending"), requested_at__gt=now - timedelta(seconds=VERIFICATION_TTL),
+        legacy_redirects = VerificationDelivery.objects.filter(
+            state__in=("pending", "sending"), requested_at__gt=now - LEGACY_VERIFICATION_TTL,
         ).exclude(next_url="").values_list("next_url", flat=True)
         recovery_requests = PasswordRecoveryDelivery.objects.filter(
-            finished_at__isnull=True, requested_at__gt=now - timedelta(seconds=VERIFICATION_TTL),
+            finished_at__isnull=True, requested_at__gt=now - PASSWORD_RECOVERY_TTL,
         ).values_list("recipient_ciphertext", flat=True)
         counts = []
         for label, ciphertexts, cipher, validate in (
             ("payment bundles", PaymentConnection.objects.values_list("credentials_ciphertext", flat=True), _payment_fernet, json.loads),
             ("retained payment signing keys", signing_versions, _payment_fernet, json.loads),
-            ("pending verification redirects", redirects, redirect_cipher, bytes.decode),
+            ("legacy verification redirect history", legacy_redirects, redirect_cipher, bytes.decode),
             ("pending password recovery recipients", recovery_requests, redirect_cipher, bytes.decode),
             ("MFA secrets", Authenticator.objects.values_list("secret_ciphertext", flat=True), account_cipher, bytes.decode),
         ):

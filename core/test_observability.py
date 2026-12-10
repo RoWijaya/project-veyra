@@ -53,7 +53,7 @@ class SafeLoggingTests(SimpleTestCase):
         sensitive = "person@example.com postgresql://user:secret@example.com/db SELECT * FROM private"
         cases = (
             (OperationalError, DriverOperationalError, None, "registration.transaction_start"),
-            (ProgrammingError, UndefinedTable, "42P01", "registration.queue_verification"),
+            (ProgrammingError, UndefinedTable, "42P01", "registration.user_save"),
         )
         self.client.raise_request_exception = False
         for error_type, driver_type, sqlstate, operation in cases:
@@ -63,14 +63,14 @@ class SafeLoggingTests(SimpleTestCase):
                 with (
                     patch("core.views.RegistrationForm") as form,
                     patch("core.views.transaction.atomic", return_value=nullcontext()) as atomic,
-                    patch("core.views.queue_verification") as queue_verification,
                     self.assertLogs("django.request", level="ERROR") as logs,
                 ):
                     form.return_value.is_valid.return_value = True
+                    form.return_value.save.return_value.email = "person@example.com"
                     if operation == "registration.transaction_start":
                         atomic.side_effect = error
                     else:
-                        queue_verification.side_effect = error
+                        form.return_value.save.return_value.save.side_effect = error
                     response = self.client.post("/register/", {"first_name": "Example"})
 
                 line = SafeJSONFormatter().format(logs.records[-1])

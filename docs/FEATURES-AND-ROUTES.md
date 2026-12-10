@@ -10,12 +10,11 @@ Placeholders show Django converters. Routes can accept form actions at the same 
 | --- | --- |
 | ``/``, ``/media/landing-film/`` | Public landing and range-enabled film. |
 | ``/healthz/``, ``/readyz/`` | Public liveness and PostgreSQL/Redis readiness. |
-| ``/register/``, ``/login/``, ``/verification/resend/`` | Public forms with CSRF on writes. |
-| ``/verify/<str:uidb64>/<str:token>/`` | Signed email verification. |
+| ``/register/``, ``/login/`` | Public forms with CSRF on writes. New accounts can sign in immediately. |
 | ``/password-reset/``, ``/password-reset/done/``, ``/password-reset/<uidb64>/<token>/``, ``/password-reset/complete/`` | Django password recovery. |
 | ``POST /auth/google/start/``, ``GET /auth/google/callback/`` | Configured OIDC start and callback. |
 | ``/account/security/``, ``/account/mfa/``, ``/account/mfa/qr.svg``, ``/logout/`` | Account management, challenge and session termination. The setup QR is limited to the authorized enrollment session. |
-| ``/invitations/<slug:slug>/<str:token>/accept/`` | Expiring invitation entry. Acceptance requires the intended verified identity. |
+| ``/invitations/<slug:slug>/<str:token>/accept/`` | Expiring invitation entry. Acceptance requires signing in with the invited email address. |
 | ``/admin/login/``, ``/admin/`` | Shared sign-in and Django staff administration with applicable MFA. |
 
 ## Management browser routes

@@ -238,9 +238,7 @@ def google_callback(request):
             else:
                 if User.objects.filter(email=email).exists():
                     raise ValueError("Sign in to the existing account before connecting Google")
-                user = User.objects.create_user(
-                    email, password=None, email_verified_at=timezone.now()
-                )
+                user = User.objects.create_user(email, password=None)
                 GoogleIdentity.objects.create(user=user, subject=subject, email=email)
             AuditEvent.objects.create(actor=user, action="account.google_sign_in")
         return primary_login(request, user, intent["next"])

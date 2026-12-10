@@ -8,7 +8,7 @@ class PermanentEmailError(OSError):
 
 
 class ResendEmailBackend(BaseEmailBackend):
-    """Django backend for registration, password reset, and invitations over HTTPS."""
+    """Django backend for password recovery and invitations over HTTPS."""
 
     def send_messages(self, email_messages):
         sent = 0
@@ -32,6 +32,7 @@ class ResendEmailBackend(BaseEmailBackend):
             headers = {"Authorization": f"Bearer {settings.RESEND_API_KEY}"}
             delivery_id = message.extra_headers.get("X-Veyra-Delivery-ID")
             if delivery_id:
+                # Keep the historical namespace so retries of existing queued deliveries remain idempotent.
                 headers["Idempotency-Key"] = f"verification/{delivery_id}"
             try:
                 response = requests.post(

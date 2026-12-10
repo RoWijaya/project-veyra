@@ -1,6 +1,6 @@
 # QStash account mail on Preview
 
-Vercel Preview keeps PostgreSQL as the durable source of account-mail work. QStash sends signed wake-up requests; Django reuses the existing delivery rows, SMTP backend, retry state, claim tokens, and two-minute database leases. Redis stays unchanged.
+Vercel Preview keeps PostgreSQL as the durable source of password-recovery mail work. QStash sends signed wake-up requests; Django reuses the existing recovery delivery rows, SMTP backend, retry state, claim tokens, and two-minute database leases. Redis stays unchanged.
 
 ## Preview-only settings
 
@@ -28,9 +28,9 @@ Keep existing Preview ``DATABASE_URL``, Sydney CA configuration, dedicated stagi
 2. In QStash, create one staging schedule targeting the same exact endpoint URL. Use cron ``*/5 * * * *`` (UTC) and body ``{"task":"account_mail"}``. Set three delivery retries, exponential backoff, and a 45-second request timeout. This sweep recovers old rows and any wake-up that failed to publish.
 3. Keep the schedule in the staging QStash account. Do not create a Production schedule.
 
-New verification and recovery rows publish an immediate wake-up after their database transaction commits. The publisher uses three QStash delivery retries, exponential backoff, a 45-second request timeout, and a delivery-specific deduplication ID. If publishing fails, it logs a sanitized event and leaves the durable database row intact for the scheduled sweep.
+New password-recovery rows publish an immediate wake-up after their database transaction commits. The publisher uses three QStash delivery retries, exponential backoff, a 45-second request timeout, and a delivery-specific deduplication ID. If publishing fails, it logs a sanitized event and leaves the durable database row intact for the scheduled sweep.
 
-Each HTTP request handles at most three due rows total, ordered by due time across both queues. QStash gets ``200`` when the batch completes, including when an email attempt is recorded for retry by the existing database logic. Transient endpoint/database failure returns ``503`` so QStash retries. The scheduled sweep handles later SMTP retry times.
+Each HTTP request handles at most three due password-recovery rows. QStash gets ``200`` when the batch completes, including when an email attempt is recorded for retry by the existing database logic. Transient endpoint/database failure returns ``503`` so QStash retries. The scheduled sweep handles later SMTP retry times.
 
 QStash delivery is at least once. Database row locks and claim leases prevent two requests from processing the same due row concurrently. SMTP cannot guarantee exactly-once delivery if a provider accepts a message but the process loses the acknowledgement before recording success.
 
@@ -40,7 +40,7 @@ One five-minute schedule uses 288 scheduled deliveries per day, before retries a
 
 - Invalid or missing signature returns ``401``. A signed request with a wrong body returns ``400``. A request to Production with no Preview flag returns ``404``.
 - A valid request processes no more than three due rows. Replaying it does not resend rows already claimed or completed.
-- Verify both verification and password-recovery rows reach their existing terminal or scheduled-retry states.
+- Verify password-recovery rows reach their existing terminal or scheduled-retry states.
 - Force a transient database error and confirm ``503`` followed by a successful QStash retry. Force SMTP failure and confirm the row's database retry time advances; the next scheduled sweep retries it.
 - Confirm Preview logs contain only safe event names, counts/statuses and exception classes. Do not log recipients, message bodies, tokens, signatures, or credentials.
-- Confirm the QStash DLQ and schedule history are visible to staging operators. Review pending verification and recovery rows before first activation because the worker can send both types.
+- Confirm the QStash DLQ and schedule history are visible to staging operators. Review pending password-recovery rows before activation.

@@ -29,7 +29,6 @@ from django.core.signing import dumps
 from django.db import connection
 from django.test.runner import DiscoverRunner
 from django.urls import reverse
-from django.utils import timezone
 
 from core.media_services import normalize_image
 from core.models import Category, DiningTable, Location, OrderingPage, Product, ProductImage, User
@@ -56,7 +55,7 @@ try:
     def seed_storefront(slug, business_name):
         email = f"{slug}@example.invalid"
         password = secrets.token_urlsafe(30)
-        owner = User.objects.create_user(email=email, password=password, email_verified_at=timezone.now())
+        owner = User.objects.create_user(email=email, password=password)
         business = create_business(owner=owner, name=business_name, slug=slug)
         location = business.locations.get()
         location.takeaway_version = uuid4()
