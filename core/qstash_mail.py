@@ -6,6 +6,23 @@ from .observability import logger
 MAIL_BATCH_BODY = b'{"task":"account_mail"}'
 
 
+def qstash_error_category(response):
+    """Classify a structured QStash error without retaining its message."""
+    if response is None:
+        return "other"
+    try:
+        body = response.json()
+    except ValueError:
+        return "other"
+    if not isinstance(body, dict) or not isinstance(body.get("error"), str):
+        return "other"
+    return {
+        401: "authentication_rejected",
+        400: "bad_request",
+        429: "rate_limited",
+    }.get(response.status_code, "other")
+
+
 def publish_account_mail_wakeup(delivery_id):
     if not settings.QSTASH_MAIL_ENABLED or not settings.QSTASH_MAIL_PREVIEW_ENABLED:
         return
@@ -34,6 +51,17 @@ def publish_account_mail_wakeup(delivery_id):
             allow_redirects=False,
         )
         response.raise_for_status()
+    except requests.HTTPError as error:
+        response = error.response
+        status_code = getattr(response, "status_code", None)
+        logger.warning(
+            "QStash mail publish rejected",
+            extra={
+                "event": "account_mail.qstash_publish_failed",
+                "qstash_http_status": status_code,
+                "qstash_error_category": qstash_error_category(response),
+            },
+        )
     except requests.RequestException:
         logger.warning(
             "QStash mail wake-up failed; scheduled sweep will retry",

@@ -36,6 +36,14 @@ class SafeJSONFormatter(logging.Formatter):
         ):
             if hasattr(record, name):
                 payload[name] = getattr(record, name)
+        qstash_status = getattr(record, "qstash_http_status", None)
+        if type(qstash_status) is int and 100 <= qstash_status <= 599:
+            payload["qstash_http_status"] = qstash_status
+        qstash_category = getattr(record, "qstash_error_category", None)
+        if qstash_category in {
+            "authentication_rejected", "bad_request", "rate_limited", "other",
+        }:
+            payload["qstash_error_category"] = qstash_category
         if record.exc_info and record.exc_info[0]:
             payload["exception_type"] = record.exc_info[0].__name__
             if record.name == "django.request" and settings.REGISTRATION_DB_DIAGNOSTICS:

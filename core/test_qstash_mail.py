@@ -3,7 +3,7 @@ import hashlib
 import json
 import time
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import jwt
@@ -248,3 +248,38 @@ class QStashAccountMailTests(TestCase):
         with override_settings(QSTASH_MAIL_ENABLED=True, QSTASH_MAIL_PREVIEW_ENABLED=False):
             publish_account_mail_wakeup(str(uuid4()))
         post.assert_not_called()
+
+    @patch("core.qstash_mail.requests.post")
+    def test_http_error_logs_only_status_and_allowlisted_category(self, post):
+        cases = (
+            (401, "authentication_rejected"),
+            (400, "bad_request"),
+            (429, "rate_limited"),
+            (502, "other"),
+        )
+        for status, category in cases:
+            with self.subTest(status=status):
+                response = Mock()
+                response.status_code = status
+                response.json.return_value = {
+                    "error": (
+                        "synthetic-qstash-token synthetic-vercel-bypass-secret "
+                        "https://preview.example/private?token=hidden"
+                    )
+                }
+                response.raise_for_status.side_effect = requests.HTTPError(
+                    "synthetic-sensitive-exception-message",
+                    response=response,
+                )
+                post.return_value = response
+                with self.assertLogs("veyra.operations", level="WARNING") as logs:
+                    publish_account_mail_wakeup(str(uuid4()))
+                safe_line = SafeJSONFormatter().format(logs.records[0])
+                self.assertIn(f'"qstash_http_status": {status}', safe_line)
+                self.assertIn(f'"qstash_error_category": "{category}"', safe_line)
+                self.assertNotIn("synthetic-qstash-token", safe_line)
+                self.assertNotIn("synthetic-sensitive-exception-message", safe_line)
+                self.assertNotIn("synthetic-vercel-bypass-secret", safe_line)
+                self.assertNotIn("https://preview.example", safe_line)
+                self.assertNotIn("token=hidden", safe_line)
+                response.json.assert_called_once_with()
