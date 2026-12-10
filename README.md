@@ -10,7 +10,7 @@ Veyra is a multi-tenant point-of-sale and business operations platform for café
 
 | Area | Current capability |
 | --- | --- |
-| Accounts and businesses | Register and sign in immediately, recover a password, use authenticator MFA, own or join several businesses, manage locations, and grant collaborators specific permissions. Google sign-in and explicit account linking await live consent verification. |
+| Accounts and businesses | Register and sign in immediately with a password or Google OIDC, recover a password, own or join several businesses, manage locations, and grant collaborators specific permissions. Google sign-in and explicit account linking await live consent verification. |
 | Catalog and campaigns | Manage categories, products, photos, reusable modifiers, availability, scheduled prices, banners, and voucher rules. |
 | Guest ordering and branding | Take dine-in orders from signed table QR links and takeaway orders from location links. Guests can edit a cart, choose an available payment method, and privately track status over WebSockets. Owners can preview, publish, unpublish, and restore designs through the Ordering Page Builder. |
 | POS and operations | Create dine-in and takeaway orders, record cash or terminal-card acceptance, issue receipt previews, and advance kitchen and bar orders. Pair restricted devices and manage print jobs. Actual printing needs a compatible client and printer. |

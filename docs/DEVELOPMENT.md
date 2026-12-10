@@ -45,7 +45,7 @@ Start ``.venv/bin/python manage.py process_outbox`` and ``.venv/bin/python manag
 .\.venv\Scripts\python.exe manage.py check_realtime
 ```
 
-Run ``manage.py makemigrations core`` when intentionally creating a schema change. Inspect the migration and test forward application before applying it to existing data. Preserve committed history. Use ``manage.py createsuperuser`` for optional local Django admin access. Production administrators must satisfy the configured MFA policy.
+Run ``manage.py makemigrations core`` when intentionally creating a schema change. Inspect the migration and test forward application before applying it to existing data. Preserve committed history. Use ``manage.py createsuperuser`` for optional local Django admin access.
 
 Use business-scoped lookups and the existing permissions and service layers. Verify new write behavior through HTTP or ASGI and add focused transactional coverage for concurrency and idempotency. See [testing](TESTING.md).
 

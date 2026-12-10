@@ -1,5 +1,7 @@
 # 0003: Google OIDC and authenticator protection
 
+> **Superseded in part:** Decision 0004 permanently retires authenticator MFA across Veyra. The Google OIDC, identity validation, explicit linking, Django session, and tenant-permission decisions below remain in force. The authenticator-specific implementation and UI details are historical only.
+
 Status: accepted. Date: 2026-11-17.
 
 ## Context and decision

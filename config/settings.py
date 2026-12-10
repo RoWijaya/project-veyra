@@ -205,10 +205,6 @@ AUTHENTICATION_BACKENDS = ["django.contrib.auth.backends.ModelBackend"]
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
 GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "")
-ACCOUNT_SECURITY_ENCRYPTION_KEY = os.getenv("ACCOUNT_SECURITY_ENCRYPTION_KEY", "")
-ACCOUNT_SECURITY_ENCRYPTION_FALLBACK_KEYS = [key.strip() for key in os.getenv("ACCOUNT_SECURITY_ENCRYPTION_FALLBACK_KEYS", "").split(",") if key.strip()]
-MFA_REQUIRE_PRIVILEGED = env_bool("MFA_REQUIRE_PRIVILEGED", not DEBUG)
-MIDDLEWARE.append("core.identity.MFAEnforcementMiddleware")
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "workspace_home"
 LOGOUT_REDIRECT_URL = "home"

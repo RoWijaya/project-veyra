@@ -261,10 +261,6 @@ h1 em, h2 em { color: var(--coffee); font-weight: 400; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
 
-.setup-secret, .recovery-codes code { overflow-wrap: anywhere; user-select: all; }
-.recovery-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); padding: 0; list-style: none; gap: 12px; }
-.recovery-notice { border-bottom: 1px solid var(--line); padding-bottom: 30px; margin-bottom: 30px; }
-.authenticator-qr { display: block; max-width: 100%; height: auto; }
 .button:active { transform: scale(.985); }
 @media (max-width: 700px) { .topnav { gap: 12px; flex-wrap: wrap; } .topbar { height: auto; min-height: 78px; padding-top: 12px; padding-bottom: 12px; gap: 12px; } }
 @media (prefers-reduced-motion: reduce) { .button:active, .button:hover { transform: none; } }

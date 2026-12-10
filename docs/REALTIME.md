@@ -12,7 +12,7 @@ Guest order notifications are change signals. Each connected guest is reauthoriz
 
 ## Authorization
 
-Origin validation and the Django session stack wrap the Channels router. MFA blocks incomplete protected sessions. Business orders use order permissions and business scope. Inventory and purchasing enforce their own permission and location rules. Platform billing is owner-only. Guest tracking uses the signed cookie for that order and guest menu uses a live signed table or pickup token. Protected streams recheck relevant access before sending data. Paired devices currently use bearer-authenticated HTTP APIs, with no device-specific WebSocket route.
+Origin validation and the Django session stack wrap the Channels router. Authenticated streams require an active user and current Django session. Business orders use order permissions and business scope. Inventory and purchasing enforce their own permission and location rules. Platform billing is owner-only. Guest tracking uses the signed cookie for that order and guest menu uses a live signed table or pickup token. Protected streams recheck relevant access before sending data. Paired devices currently use bearer-authenticated HTTP APIs, with no device-specific WebSocket route.
 
 The browser KDS uses a user-session stream. Guest menus, guest order state, POS, inventory and purchasing, and billing have live paths. Staff and workspace administration, general notifications, and comprehensive dashboard updates remain incomplete. [Permission code](../core/permissions.py) · [Consumers](../core/consumers.py) · [ASGI routing](../config/asgi.py)
 

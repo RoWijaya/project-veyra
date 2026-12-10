@@ -20,8 +20,8 @@ PASS refers to the environment shown. Hosted workflow acceptance is separate fro
 
 | Workflow | Local or direct staging evidence | Hosted Preview status |
 | --- | --- | --- |
-| Signup, login, logout and MFA | PASS locally. Focused suite covers active registration, immediate login, disabled-account rejection, removed verification routes, session handling and MFA. | NOT VERIFIED. Recheck immediate signup/login on the deployed Preview. |
-| Password recovery | Existing tests cover expiring reset tokens, neutral responses, durable retries, and MFA preservation. Recovery does not depend on verification status. | NOT VERIFIED. Requires an approved hosted account and inbox. |
+| Signup, login and logout | PASS locally. Focused suite covers active registration, immediate login, disabled-account rejection, removed verification routes, session handling. | NOT VERIFIED. Recheck immediate signup/login on the deployed Preview. |
+| Password recovery | Existing tests cover expiring reset tokens, neutral responses, durable retries, and session protections. Recovery does not depend on verification status. | NOT VERIFIED. Requires an approved hosted account and inbox. |
 | Session and ingress security | PASS locally for CSRF, secure and HttpOnly session cookies, secure CSRF cookies, SameSite Lax, HTTPS redirect and proxy tests. `check --deploy` returned only the HSTS preload advisory. | NOT VERIFIED. Verify effective settings and headers at the approved ingress. |
 | Tenant isolation and permissions | PASS locally. Tests cover cross-tenant HTTP and WebSocket denial, location permissions, inventory/purchasing scope and access revocation. | NOT VERIFIED. Repeat with two separate staging tenants. |
 | Ordering, catalogue and POS | PASS locally. Chrome covered editor publication and restore, signed table and takeaway menus, filtering, order creation, simulated cash tender and receipts. Backend tests cover signed order scope and server-side pricing. | NOT VERIFIED. Repeat as guest and staff on the hosted revision. |
@@ -33,7 +33,7 @@ PASS refers to the environment shown. Hosted workflow acceptance is separate fro
 
 ## Candidate changes
 
-- [Shared account rate limiter](../core/account_rate_limit.py) increments Redis counters and establishes missing expiry in one atomic script. Existing expiry is preserved. Other cache backends retain a bounded retry. Login, password recovery and MFA use it. Their existing fail-closed throttling remains. Once credentials are accepted, login continues even if deleting the counter fails.
+- [Shared account rate limiter](../core/account_rate_limit.py) increments Redis counters and establishes missing expiry in one atomic script. Existing expiry is preserved. Other cache backends retain a bounded retry. Login and password recovery use it. Their existing fail-closed throttling remains. Once credentials are accepted, login continues even if deleting the counter fails.
 - [Safe formatting](../core/observability.py) exposes only the fixed cache operation, exception type and request ID under the existing Preview diagnostic flag. A malformed Redis URL is distinct from counter initialization, retry or cooldown failure. The historical 500 cannot be attributed to a specific operation from its existing logs.
 - [Account regressions](../core/test_account_recovery.py) cover counter loss, safe logging, failed login throttling and neutral recovery on cache outage. Account tests cover immediate signup/login, no verification delivery, removed routes and recovery compatibility. No schema changes are planned; legacy verification columns and delivery history remain intact.
 
@@ -49,7 +49,7 @@ PASS refers to the environment shown. Hosted workflow acceptance is separate fro
 1. Review the uncommitted candidate. Obtain approval before pushing or deploying to Preview. Provision isolated staging Redis and signing material through staging-only settings. Confirm Sydney PostgreSQL with `verify-full` and the expected Vercel CA setting. Align the staging worker signing key with Preview.
 2. Deploy the approved candidate to protected Preview only. Confirm the exact build revision, health/readiness, migration level, secure cookies, proxy rules and diagnostic flag. Keep Production unchanged.
 3. Supervise `process_account_mail`, `process_outbox`, `process_billing` and `process_refunds` in the isolated staging topology. Verify `check_worker` for each replica and `check_operational_queues`. Prove stalled and restarted worker alerting with synthetic work.
-4. Approve a staging recipient before mail tests. Verify immediate registration/login, logout, password reset, expired or reused reset links, invitations and MFA. Record statuses without email addresses, tokens or cache keys.
+4. Approve a staging recipient before mail tests. Verify immediate registration/login, logout, password reset, expired or reused reset links, and invitations. Record statuses without email addresses, tokens or cache keys.
 5. Run two-tenant denial checks and the signed guest, POS, kitchen/bar, inventory and purchasing flows on the hosted revision. Verify WSS, reconnect and revocation, including on representative station hardware where required.
 6. Obtain approved sandbox provider evidence for each enabled tenant or platform channel, including signed callback replay and reconciliation. Keep unaccepted channels gated. Rehearse an encrypted backup restore in isolation, confirm alert acknowledgement and agree rollback, retention, RPO and RTO.
 7. Review the completed matrix and get explicit release approval before any Production change. Keep unverified workflows gated or outside the approved launch scope.

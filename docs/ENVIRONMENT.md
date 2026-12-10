@@ -57,9 +57,6 @@ The staging manifest injects non-debug mode and `redis://redis:6379/0` for inter
 | ``GOOGLE_CLIENT_ID`` | Google OIDC with both values below | OAuth web-client identifier. Default blank. | Public identifier |
 | ``GOOGLE_CLIENT_SECRET`` | Google OIDC | OAuth client secret. Default blank. | Yes |
 | ``GOOGLE_REDIRECT_URI`` | Google OIDC | Exact registered callback. Default blank. The example uses ``http://127.0.0.1:8000/auth/google/callback/``. | No |
-| ``ACCOUNT_SECURITY_ENCRYPTION_KEY`` | Authenticator setup and TOTP verification | Stable Fernet key. Default blank. Use a separate key from payment encryption. | Yes |
-| ``ACCOUNT_SECURITY_ENCRYPTION_FALLBACK_KEYS`` | MFA key rotation and recovery | Comma-separated keys that can decrypt records written by retired primary keys. | Yes |
-| ``MFA_REQUIRE_PRIVILEGED`` | To override privileged enrollment behavior | Boolean. Defaults true outside debug, false in debug. Enrolled users always require MFA. | No |
 | ``DEFAULT_FROM_EMAIL`` | Authorized account email sender | Address or display name and address. Default ``Veyra <accounts@veyra.app>``. | No |
 | ``RESEND_API_KEY`` | Optional HTTPS mail provider | Default blank. A configured key selects Resend even in debug. | Yes |
 | ``EMAIL_HOST`` | SMTP in non-debug mode when Resend is unset | Hostname. Default localhost. | Deployment detail |

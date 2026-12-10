@@ -6,9 +6,9 @@ These requirements describe intended product behavior. Dated implementation note
 
 Google authorization-code OIDC now uses Authlib state, nonce, S256 PKCE and signed-token validation before subject binding. Existing email matches require explicit authenticated linking. Live Google consent is unverified without credentials.
 
-Authenticator enrollment requires password confirmation or recent Google authentication, then a valid TOTP. Secrets use a dedicated Fernet key. Locked counter/recovery updates prevent reuse; ten recovery codes are displayed once. Enrolled accounts always require MFA. Owner/platform-admin enrollment defaults mandatory outside debug through MFA_REQUIRE_PRIVILEGED. HTTP and ASGI enforce partial-session restrictions, including current-session checks before stream data delivery.
+Veyra supports password and Google OIDC sign-in. MFA was permanently retired; account access uses active-account checks, password validation, session security and permissions.
 
-The standalone Account Security page and its navigation have been removed. Privileged MFA enrollment remains available through a focused authenticator setup flow. Passkeys, assisted total-loss recovery, session inventory and Google disconnection remain missing.
+The Account Security page and MFA functionality have been removed application-wide. Old setup, challenge and QR routes are unavailable.
 
 The identity note above was recorded on 2026-11-17. Veyra's tagline is **Everything in sync.**
 
@@ -24,7 +24,7 @@ The goal is an integrated, secure, production-quality SaaS. Replacing Django tem
 
 | Area | Required behavior | Acceptance boundary |
 |---|---|---|
-| Accounts | Immediate registration and login, password recovery, Google OIDC/linking, sessions, owner/admin MFA, invitations and abuse controls | Disabled accounts cannot gain access; Google linking requires a verified provider identity and explicit authorization |
+| Accounts | Immediate registration and login, password recovery, Google OIDC/linking, sessions, invitations and abuse controls | Disabled accounts cannot gain access; Google linking requires a verified provider identity and explicit authorization |
 | Tenant access | Distinct Business, Location, Department, Workspace and assignments; explicit permissions | Foreign tenant objects are rejected; choosing a workspace never grants access |
 | Guest ordering | Signed table menu, variants/modifiers, cart, instructions, independent orders, confirmation and private live tracking | Shared table does not disclose another guest's order; prices are authoritative |
 | POS | Search/categories, cart, customers, discounts/vouchers, cash/digital tender, receipts, history, refunds and shifts | Idempotent checkout and auditable financial corrections |
@@ -47,7 +47,7 @@ The goal is an integrated, secure, production-quality SaaS. Replacing Django tem
 - Recipe stock is deducted when preparation starts and returned on supported cancellation. Append-only movements explain corrections.
 - Cash/card tender is cashier-recorded; QRIS settlement comes from verified callbacks. Card recording does not integrate a terminal.
 - Existing tenants retain grandfathered subscription access; new businesses start a 14-day trial. Missing subscription records do not grant feature access.
-- Registration creates an active account that can sign in immediately. Account access still respects the active-account flag, password checks, MFA, and login throttling.
+- Registration creates an active account that can sign in immediately. Account access still respects the active-account flag, password checks and login throttling.
 - Password recovery uses a neutral response, rate limits requests, and sends expiring single-use reset links. It does not depend on the retained legacy email-verification timestamp.
 
 ## Non-functional acceptance
@@ -56,7 +56,7 @@ Preserve Django modular monolith, PostgreSQL, Redis, Channels, ASGI/Uvicorn and 
 
 ## Dependencies and limitations
 
-Provider merchant accounts, Google OAuth credentials, SMTP, printer hardware and production hosting/monitoring are external dependencies. Hosted Google consent and billing require external acceptance. Assisted factor recovery requires an implementation. [Current work and acceptance gates](FEATURE-STATUS.md) Current passing tests establish specific behavior, not overall product acceptance.
+Provider merchant accounts, Google OAuth credentials, SMTP, printer hardware and production hosting/monitoring are external dependencies. Hosted Google consent and billing require external acceptance. [Current work and acceptance gates](FEATURE-STATUS.md) Current passing tests establish specific behavior, not overall product acceptance.
 
 ## Figma design and application acceptance
 
@@ -68,7 +68,7 @@ These requirements apply to the public website, authenticated application and gu
 - Increase functional text sizes across navigation, forms, product descriptions, tables, prices and station tickets. Distinguish display, title, section, body, supporting text and status roles through weight, size, line height and contrast. Long names, amounts and error messages must remain legible when the viewport narrows or text scales.
 - Place Settings near the top of authenticated business navigation. Group related destinations by the user's work. Expandable settings, advanced filters and contextual actions must expose their current state and work with a keyboard or touch. Keep checkout, payment status and principal actions immediately discoverable. Scoping and permissions apply independently of navigation visibility.
 - Use native editable frames, Auto Layout, component instances and variants to represent controls, selects, multi-selects, date inputs, navigation groups, tables, status indicators, dialogs, notifications, tabs, accordions, product images, promotional banners, cart lines and receipts. Include meaningful focus, pressed, disabled, empty, loading, validation, success and failure states.
-- Cover the landing page, authentication and authenticator setup, business/location management, catalog/categories, employees and permissions, workspaces, tables, order history, stations, inventory/purchasing, promotions/vouchers, billing and analytics. Group major workflows and their responsive variants on named Figma pages. Distinguish proposed workflows from working destinations in the application.
+- Cover the landing page, authentication, business/location management, catalog/categories, employees and permissions, workspaces, tables, order history, stations, inventory/purchasing, promotions/vouchers, billing and analytics. Group major workflows and their responsive variants on named Figma pages. Distinguish proposed workflows from working destinations in the application.
 - Dashboard summaries, inventory alerts, recent activity, notifications and quick actions must use authorized business data. Location/workspace selection must narrow the view within existing grants. A new business sees a useful empty state and an eligible next action.
 
 ### Storefront, carts and campaigns
@@ -94,7 +94,7 @@ These requirements apply to the public website, authenticated application and gu
 
 1. Link and exercise Figma prototypes for Dashboard to Settings/catalog/promotions/POS, QR Menu to product/cart edit/checkout, POS to payment/receipt/print/reprint, and banner creation to scheduled storefront preview. Use desktop, tablet and phone frames to assess hierarchy and reflow before translating the approved designs.
 2. Compare the actual server-rendered workflows with their design frames at matching viewports. Exercise keyboard navigation, focus, native disclosures, form validation, submissions, status changes and recovery. Verify long content, touch targets, image fallbacks and reduced motion. Preserve purposeful GSAP/ScrollTrigger landing interactions and efficient operational screens. WCAG 2.2 AA is an engineering target.
-3. Verify cross-tenant denial for media, banners, receipts, prints and printer settings. Preserve MFA, CSRF, signed guest identity, auditability and authorization on HTTP and WebSocket paths. Test scheduled visibility, checkout idempotency and stock/payment integrity with PostgreSQL and Redis. Exercise real browser interactions for guests, cashiers and authorized managers.
+3. Verify cross-tenant denial for media, banners, receipts, prints and printer settings. Preserve CSRF, signed guest identity, auditability and authorization on HTTP and WebSocket paths. Test scheduled visibility, checkout idempotency and stock/payment integrity with PostgreSQL and Redis. Exercise real browser interactions for guests, cashiers and authorized managers.
 4. Record implementation, automated tests, browser tests, responsive tests and production verification separately per workflow. Identify unavailable provider credentials, deployed services and physical hardware explicitly. Record material differences from Figma and keep incomplete workflows open.
 
 ### Implementation evidence — 2026-11-18
@@ -159,7 +159,7 @@ Hosted checkout uses Veyra's own platform Midtrans credentials. Verified provide
 
 The landing page introduces Veyra with a browser capture of the working POS and follows restaurant operations from order intake to station handoff and settlement. Product, Operations and Product tour links lead to their corresponding sections. Registration and signed-in entry lead to existing account routes. Product captures use an isolated sample catalog. The desktop tour scrubs with GSAP and ScrollTrigger. Compact screens, reduced-motion preferences and Data Saver keep the content usable through static images and chapters.
 
-Sign-in, registration, password recovery, invitation, authenticator setup and authenticator challenge use account layouts. Forms use a separate column on wide screens and stack after the explanation on phones. Status pages give the result and the next action. Local return destinations survive navigation between sign-in and registration. The enrollment QR must render in the session that started setup and carry private, no-store headers.
+Sign-in, registration, password recovery and invitation use account layouts. Forms use a separate column on wide screens and stack after the explanation on phones. Status pages give the result and the next action. Local return destinations survive navigation between sign-in and registration.
 
 ## Shared form and data presentation
 

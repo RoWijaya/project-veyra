@@ -13,9 +13,9 @@ Placeholders show Django converters. Routes can accept form actions at the same 
 | ``/register/``, ``/login/`` | Public forms with CSRF on writes. New accounts can sign in immediately. |
 | ``/password-reset/``, ``/password-reset/done/``, ``/password-reset/<uidb64>/<token>/``, ``/password-reset/complete/`` | Django password recovery. |
 | ``POST /auth/google/start/``, ``GET /auth/google/callback/`` | Configured OIDC start and callback. |
-| ``/account/mfa/setup/``, ``/account/mfa/``, ``/account/mfa/qr.svg``, ``/logout/`` | Authenticator setup, challenge and session termination. The setup QR is limited to the authorized enrollment session. The former Account Security route is removed. |
+| ``/logout/`` | Session termination. Retired account-security and authenticator routes return 404. |
 | ``/invitations/<slug:slug>/<str:token>/accept/`` | Expiring invitation entry. Acceptance requires signing in with the invited email address. |
-| ``/admin/login/``, ``/admin/`` | Shared sign-in and Django staff administration with applicable MFA. |
+| ``/admin/login/``, ``/admin/`` | Shared password sign-in and Django staff administration. |
 
 ## Management browser routes
 

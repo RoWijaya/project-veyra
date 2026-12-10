@@ -13,10 +13,10 @@ from channels.security.websocket import AllowedHostsOriginValidator, OriginValid
 from django.conf import settings
 from django.http.request import split_domain_port, validate_host
 
-from core.identity import MFAWebsocketMiddleware
+from core.identity import AuthenticatedSessionWebsocketMiddleware
 from core.routing import websocket_urlpatterns
 
-socket_app = AuthMiddlewareStack(MFAWebsocketMiddleware(URLRouter(websocket_urlpatterns)))
+socket_app = AuthMiddlewareStack(AuthenticatedSessionWebsocketMiddleware(URLRouter(websocket_urlpatterns)))
 development_sockets = AllowedHostsOriginValidator(socket_app)
 
 

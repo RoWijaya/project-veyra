@@ -8,8 +8,7 @@ from django.utils import timezone
 from pathlib import Path
 
 from core.account_mail import redirect_cipher
-from core.identity import account_cipher
-from core.models import Authenticator, PaymentConnection, PaymentSigningVersion, PasswordRecoveryDelivery, VerificationDelivery
+from core.models import PaymentConnection, PaymentSigningVersion, PasswordRecoveryDelivery, VerificationDelivery
 from core.services import _payment_fernet
 from core.password_recovery import PASSWORD_RECOVERY_TTL
 
@@ -39,7 +38,6 @@ class Command(BaseCommand):
             ("retained payment signing keys", signing_versions, _payment_fernet, json.loads),
             ("legacy verification redirect history", legacy_redirects, redirect_cipher, bytes.decode),
             ("pending password recovery recipients", recovery_requests, redirect_cipher, bytes.decode),
-            ("MFA secrets", Authenticator.objects.values_list("secret_ciphertext", flat=True), account_cipher, bytes.decode),
         ):
             count, failures = 0, 0
             for ciphertext in ciphertexts.iterator():

@@ -3,123 +3,47 @@ import json
 import time
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
-from xml.etree import ElementTree
 
-import pyotp
 from asgiref.sync import sync_to_async
+from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
-from cryptography.fernet import Fernet
-from django.core.cache import cache
+from django.conf import settings
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 from requests import Response
 
-from .models import Authenticator, GoogleIdentity, User
+from .models import GoogleIdentity, User
 from .services import create_business
 
 
-@override_settings(ACCOUNT_SECURITY_ENCRYPTION_KEY=Fernet.generate_key().decode())
-class MFAWorkflowTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.user = User.objects.create_user("mfa@example.com", "Long-Password-For-MFA-8842!")
-        self.client.force_login(self.user)
+class PasswordAuthenticationWithoutFactorsTests(TestCase):
+    def test_privileged_account_logs_in_without_challenge_or_enrollment_redirect(self):
+        user = User.objects.create_user("owner@example.com", "Long-Password-For-Owner-8842!")
+        user.is_staff = True
+        user.save(update_fields=["is_staff"])
+        create_business(owner=user, name="Protected business", slug="protected-business")
 
-    def test_setup_qr_is_private_and_valid_for_the_enrolling_session(self):
-        qr_path = "/account/mfa/qr.svg"
-        self.assertEqual(self.client.get("/account/security/").status_code, 404)
-        self.assertNotContains(self.client.get("/"), "Account security")
-        business = create_business(owner=self.user, name="MFA navigation", slug="mfa-navigation")
-        self.assertNotContains(self.client.get(f"/app/{business.slug}/"), "Account security")
-        self.assertEqual(Client().get(qr_path).status_code, 302)
-        self.assertEqual(self.client.get(qr_path).status_code, 404)
-        self.client.post(
-            "/account/mfa/setup/",
-            {"action": "begin", "password": "Long-Password-For-MFA-8842!"},
-        )
+        response = self.client.post("/login/", {
+            "email": user.email,
+            "password": "Long-Password-For-Owner-8842!",
+        })
 
-        other_session = Client()
-        other_session.force_login(self.user)
-        self.assertEqual(other_session.get(qr_path).status_code, 404)
-
-        image = self.client.get(qr_path)
-        self.assertEqual(image.status_code, 200)
-        self.assertEqual(image["Content-Type"], "image/svg+xml")
-        self.assertIn("no-store", image["Cache-Control"])
-        svg = ElementTree.fromstring(image.content)
-        self.assertEqual(svg.tag, "{http://www.w3.org/2000/svg}svg")
-        self.assertIsNotNone(svg.find("{http://www.w3.org/2000/svg}path"))
-
-    def test_enrollment_login_challenge_and_single_use_recovery(self):
-        response = self.client.post(
-            "/account/mfa/setup/",
-            {
-                "action": "begin",
-                "password": "Long-Password-For-MFA-8842!",
-            },
-        )
-        self.assertEqual(response.status_code, 200)
-        secret = response.context["setup_secret"]
-        response = self.client.post(
-            "/account/mfa/setup/",
-            {
-                "action": "confirm",
-                "code": pyotp.TOTP(secret).now(),
-            },
-        )
-        self.assertContains(response, "Save your recovery codes")
-        recovery = response.context["recovery_codes"][0]
-        self.client.post("/logout/")
-        login = self.client.post(
-            "/login/",
-            {
-                "email": self.user.email,
-                "password": "Long-Password-For-MFA-8842!",
-            },
-        )
-        self.assertRedirects(login, "/account/mfa/", fetch_redirect_response=False)
-        self.assertRedirects(
-            self.client.get("/app/"), "/account/mfa/", fetch_redirect_response=False
-        )
-        self.assertEqual(self.client.post("/account/mfa/", {"code": recovery}).status_code, 302)
+        self.assertRedirects(response, "/app/", fetch_redirect_response=False)
         self.assertEqual(self.client.get("/app/").status_code, 200)
-        self.client.post("/logout/")
-        self.client.post(
-            "/login/", {"email": self.user.email, "password": "Long-Password-For-MFA-8842!"}
-        )
-        self.assertContains(
-            self.client.post("/account/mfa/", {"code": recovery}), "Invalid or already used code"
-        )
 
-    @override_settings(MFA_REQUIRE_PRIVILEGED=True)
-    def test_privileged_user_must_enroll_and_security_mutations_require_csrf(self):
-        from django.test import Client
+    def test_old_factor_routes_are_not_accessible(self):
+        user = User.objects.create_user("legacy-session@example.com", "Long-Password-8842!")
+        self.client.force_login(user)
+        session = self.client.session
+        session["mfa_version"] = "legacy-factor-version"
+        session["mfa_next"] = "/admin/"
+        session.save()
 
-        self.user.is_staff = True
-        self.user.save(update_fields=["is_staff"])
-        self.assertRedirects(
-            self.client.get("/admin/"), "/account/mfa/setup/", fetch_redirect_response=False
-        )
-        self.assertEqual(self.client.get("/account/mfa/setup/").status_code, 200)
-        browser = Client(enforce_csrf_checks=True)
-        browser.force_login(self.user)
-        self.assertEqual(browser.post("/account/mfa/setup/", {"action": "begin"}).status_code, 403)
-        self.assertEqual(browser.post("/auth/google/start/").status_code, 302)
-
-    def test_enrollment_code_cannot_be_replayed_at_login(self):
-        response = self.client.post(
-            "/account/mfa/setup/", {"action": "begin", "password": "Long-Password-For-MFA-8842!"}
-        )
-        code = pyotp.TOTP(response.context["setup_secret"]).now()
-        self.client.post("/account/mfa/setup/", {"action": "confirm", "code": code})
-        self.client.post("/logout/")
-        self.client.post(
-            "/login/", {"email": self.user.email, "password": "Long-Password-For-MFA-8842!"}
-        )
-        self.assertContains(
-            self.client.post("/account/mfa/", {"code": code}), "Invalid or already used code"
-        )
+        for path in ("/account/mfa/setup/", "/account/mfa/", "/account/mfa/qr.svg"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(self.client.get("/app/").status_code, 200)
 
 
 @override_settings(
@@ -204,8 +128,6 @@ class GoogleOIDCWorkflowTests(TestCase):
         self.assertEqual(self.callback(state).status_code, 302)
         self.assertTrue(GoogleIdentity.objects.filter(user=user).exists())
         self.assertEqual(self.client.get("/account/security/").status_code, 404)
-        self.client.post("/logout/")
-        self.assertEqual(self.callback(self.start()).status_code, 302)
 
     def test_invalid_identity_claims_fail_closed(self):
         for changes in (
@@ -227,25 +149,15 @@ class GoogleOIDCWorkflowTests(TestCase):
         self.assertEqual(self.callback(self.start()).status_code, 400)
 
 
-@override_settings(ACCOUNT_SECURITY_ENCRYPTION_KEY=Fernet.generate_key().decode())
-class MFARealtimeTests(TransactionTestCase):
-    def test_partial_login_cannot_open_order_stream_until_second_factor(self):
-        from django.conf import settings
-
-        from config.asgi import application
-
-        user = User.objects.create_user("mfa-stream@example.com", "Long-Password-For-MFA-8842!")
-        business = create_business(owner=user, name="MFA stream", slug="mfa-stream")
-        secret = pyotp.random_base32()
-        Authenticator.objects.create(
-            user=user,
-            confirmed=True,
-            secret_ciphertext=Fernet(settings.ACCOUNT_SECURITY_ENCRYPTION_KEY.encode())
-            .encrypt(secret.encode())
-            .decode(),
-        )
+class AuthenticatedSessionRealtimeTests(TransactionTestCase):
+    def test_owner_websocket_works_without_factor_and_closes_after_logout(self):
+        user = User.objects.create_user("socket-owner@example.com", "Long-Password-For-Socket-8842!")
+        business = create_business(owner=user, name="Session stream", slug="session-stream")
         browser = Client()
-        browser.post("/login/", {"email": user.email, "password": "Long-Password-For-MFA-8842!"})
+        browser.post("/login/", {
+            "email": user.email,
+            "password": "Long-Password-For-Socket-8842!",
+        })
 
         async def scenario():
             def connection():
@@ -257,25 +169,17 @@ class MFARealtimeTests(TransactionTestCase):
                     headers=[(b"cookie", cookie), (b"origin", b"http://localhost")],
                 )
 
-            partial = connection()
-            accepted, _ = await partial.connect()
-            self.assertFalse(accepted)
-            await partial.disconnect()
-            response = await sync_to_async(browser.post, thread_sensitive=True)(
-                "/account/mfa/", {"code": pyotp.TOTP(secret).now()}
-            )
-            self.assertEqual(response.status_code, 302)
-            verified = connection()
-            accepted, _ = await verified.connect()
+            socket = connection()
+            accepted, _ = await socket.connect()
             self.assertTrue(accepted)
             await sync_to_async(browser.post, thread_sensitive=True)("/logout/")
-            from channels.layers import get_channel_layer
-
             await get_channel_layer().group_send(f"business_{business.pk.hex}", {
-                "type": "order.update", "event_id": "mfa-revocation-check",
+                "type": "order.update", "event_id": "session-revocation-check",
                 "event": "order.updated", "order_id": "test-order", "status": "new",
             })
-            self.assertEqual((await verified.receive_output(timeout=3))["code"], 4403)
-            await verified.disconnect()
+            self.assertEqual((await socket.receive_output(timeout=3))["code"], 4403)
+            await socket.disconnect()
+
+        from config.asgi import application
 
         asyncio.run(scenario())

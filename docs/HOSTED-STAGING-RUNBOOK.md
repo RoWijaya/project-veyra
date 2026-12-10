@@ -52,7 +52,6 @@ Supply settings through approved secret management before running any hosted com
 | Runtime security | DJANGO_DEBUG, DJANGO_SQLITE_TEST, DJANGO_SECRET_KEY, DJANGO_SECRET_KEY_FALLBACKS, DJANGO_ALLOWED_HOSTS, DJANGO_CSRF_TRUSTED_ORIGINS, DJANGO_HSTS_SECONDS, VEYRA_TRUSTED_PROXY_IPS | Use non-debug PostgreSQL mode everywhere. Configure a distinct signing key, exact allowed hosts and trusted proxy peers. Include fallbacks only as needed. Configure approved HTTPS CSRF origins for the relevant cross-origin flows. |
 | Process controls | DJANGO_SETTINGS_MODULE, PORT, VEYRA_WORKER_INSTANCE_ID | Defaults suffice for the stock image and Compose listener. Keep the in-container port aligned with the host mapping and health check. Override instance identity only when each process gets a unique value. |
 | Private services | DATABASE_URL, REDIS_URL | Explicit staging database connection. The stock manifest injects REDIS_URL itself. Supply the managed Redis setting through an approved alternate topology. |
-| Identity and recovery | ACCOUNT_SECURITY_ENCRYPTION_KEY, ACCOUNT_SECURITY_ENCRYPTION_FALLBACK_KEYS, MFA_REQUIRE_PRIVILEGED | Stable key for privileged MFA and TOTP. Keep privileged MFA enabled. Keep prior keys as required for recovery. |
 | Authorized mail | DEFAULT_FROM_EMAIL, RESEND_API_KEY, EMAIL_HOST, EMAIL_PORT, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD, EMAIL_USE_TLS, EMAIL_USE_SSL | Configure one approved transport. An API key selects Resend. For SMTP choose the relay's TLS mode and keep STARTTLS and implicit TLS mutually exclusive. |
 | Tenant payment configuration | PAYMENT_CREDENTIALS_ENCRYPTION_KEY, PAYMENT_CREDENTIALS_ENCRYPTION_FALLBACK_KEYS, MIDTRANS_LEGACY_SIGNING_CONNECTIONS | Required payment key when using tenant merchant storage. Set credentials per business in the owner UI. Leave the legacy list empty unless a specific migration is approved. |
 | Platform sandbox checkout | VEYRA_BILLING_MIDTRANS_ENV, VEYRA_BILLING_MIDTRANS_SERVER_KEY, VEYRA_BILLING_MIDTRANS_SIGNATURE_SECRET_KEY, VEYRA_BILLING_PUBLIC_ORIGIN, VEYRA_BILLING_MIDTRANS_APPROVAL_REFERENCE, VEYRA_BILLING_MIDTRANS_APPROVED_AT | Conditional on a separate sandbox account and approval. Leave gateway credentials and approval unset during baseline staging. |
@@ -67,7 +66,7 @@ Supply settings through approved secret management before running any hosted com
 
 | Priority | Blocker or decision | Required before |
 | --- | --- | --- |
-| Critical | Select and authorize the staging target, DNS owner and operator. Approve the exact image, protected environment injection, independent signing and MFA key custody, and staging database ownership. Require closed dependency ports and a trusted proxy plan. | Starting the hosted stack. Keep public ingress restricted until the private target, certificate and proxy trust are demonstrated. |
+| Critical | Select and authorize the staging target, DNS owner and operator. Approve the exact image, protected environment injection, independent signing and staging database ownership. Require closed dependency ports and a trusted proxy plan. | Starting the hosted stack. Keep public ingress restricted until the private target, certificate and proxy trust are demonstrated. |
 | Critical | For any nonempty database, establish a verified encrypted recovery point and confirm the target identity before migration. Initial staging should start from a new isolated database with synthetic data. | Applying migrations to data that must be retained. |
 | High | Prove hosted TLS/WSS and role boundaries, web and dependency probes, worker restart and stalls, backlog alerts and operator acknowledgement. Approve backup retention, RPO/RTO and test a hosted restore. | Baseline staging acceptance. |
 | High | Approve sender and test mailbox for email acceptance. Approve each separate sandbox account, allowed operations and evidence before enabling payment. BCA capability remains deferred. | Acceptance of the corresponding feature. |
@@ -165,7 +164,7 @@ stage exec -T web python manage.py check_operational_queues
 
 ### 6. Confirm environment and onboard operators
 
-- [ ] Confirm secret versions, scoped database and mail identities, feature flags and key custody. Verify the same environment class is used by web, migrate and workers. Reserve account recovery access for named staging operators. Bootstrap any administrator through approved access, then enroll MFA. Use two synthetic tenants and separate staff and guest sessions. Keep test identity and credential values outside evidence logs.
+- [ ] Confirm secret versions, scoped database and mail identities, feature flags and key custody. Verify the same environment class is used by web, migrate and workers. Reserve account recovery access for named staging operators. Bootstrap any administrator through approved access. Use two synthetic tenants and separate staff and guest sessions. Keep test identity and credential values outside evidence logs.
 
 ### 7. Configure domain, TLS and WSS
 
@@ -201,7 +200,7 @@ Expect HTTPS success and an intentional HTTPS redirect or explicit edge denial f
 
 ### 12. Rehearse backup and restore
 
-- [ ] Approve a schedule, retention and measured recovery objectives. Select a separate recovery scope with no provider, mail or callback egress. Configure an encrypted scheduled archive and protected manifest with checksums, media versions and key version references. Configure PITR if the approved recovery point objective needs it. Keep current and retained Django, MFA and payment keys separately recoverable.
+- [ ] Approve a schedule, retention and measured recovery objectives. Select a separate recovery scope with no provider, mail or callback egress. Configure an encrypted scheduled archive and protected manifest with checksums, media versions and key version references. Configure PITR if the approved recovery point objective needs it. Keep current and retained Django and payment keys separately recoverable.
 - [ ] Use the existing encrypted backup and restore procedure. Restore to an empty staging recovery database. Run check_recovery_keys with the protected signing marker, check the migration plan, then validate tenant scope, media hashes and the order ledger. Measure backup cutoff and restore time. Demonstrate expected failure without a required historical key. [Encrypted backup and recovery commands](DEPLOYMENT.md#encrypted-backup-and-retention)
 
 ### 13. Record staging acceptance

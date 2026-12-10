@@ -101,16 +101,6 @@ class GoogleIdentity(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
-class Authenticator(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="authenticator")
-    secret_ciphertext = models.TextField()
-    confirmed = models.BooleanField(default=False)
-    last_counter = models.BigIntegerField(default=-1)
-    recovery_digests = models.JSONField(default=list)
-    version = models.UUIDField(default=uuid.uuid4)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-
 class Business(models.Model):
     class Type(models.TextChoices):
         CAFE = "cafe", "Café"

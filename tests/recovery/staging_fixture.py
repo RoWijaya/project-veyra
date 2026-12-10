@@ -6,7 +6,6 @@ from io import BytesIO
 from secrets import token_urlsafe
 from datetime import timedelta
 
-import pyotp
 from PIL import Image
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -17,9 +16,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.account_mail import redirect_cipher
-from core.identity import account_cipher
 from core.media_services import normalize_image
-from core.models import Authenticator, Business, PasswordRecoveryDelivery, PaymentTransaction, Product, ProductImage, User
+from core.models import Business, PasswordRecoveryDelivery, PaymentTransaction, Product, ProductImage, User
 from core.services import create_business, create_order, read_payment_credentials, save_payment_connection
 
 mode = os.environ["VEYRA_RECOVERY_MODE"]
@@ -34,11 +32,6 @@ if mode == "seed":
         outsider = User.objects.create_user("backup-outsider@example.invalid")
         business = create_business(owner=owner, name="Restore fixture", slug="restore-fixture")
         create_business(owner=outsider, name="Separate restore tenant", slug="restore-outsider")
-        for user in (owner, outsider):
-            Authenticator.objects.create(
-                user=user, confirmed=True,
-                secret_ciphertext=account_cipher().encrypt(pyotp.random_base32().encode()).decode(),
-            )
         connection_row = save_payment_connection(
             business=business, actor=owner, provider="midtrans", environment="sandbox",
             merchant_id="synthetic-recovery", credentials={
@@ -89,12 +82,10 @@ if mode == "verify":
     owner_browser = Client(HTTP_HOST="localhost")
     owner_browser.force_login(owner)
     session = owner_browser.session
-    session["mfa_version"] = str(owner.authenticator.version)
     session.save()
     outsider_browser = Client(HTTP_HOST="localhost")
     outsider_browser.force_login(outsider)
     outsider_session = outsider_browser.session
-    outsider_session["mfa_version"] = str(outsider.authenticator.version)
     outsider_session.save()
     image_route = reverse("product_image", args=[business.slug, product.pk])
     restored_image = owner_browser.get(image_route, secure=True)

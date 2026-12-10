@@ -25,7 +25,6 @@ pip==26.2.1
 psycopg==3.3.9
 psycopg-binary==3.3.9
 pycparser==3.12
-PyOTP==2.12.1
 PyJWT==2.15.1
 python-dotenv==1.2.4
 PyYAML==6.0.4

@@ -4,6 +4,8 @@ Source: [OWASP ASVS v5.0.0 JSON](https://raw.githubusercontent.com/OWASP/ASVS/v5
 
 Level 2 assessment includes level 1 and level 2 requirements. This register lists their identifiers without copying requirement text; consult the pinned source for exact wording. Every entry starts unverified. Applicability and evidence must be recorded per requirement by an assessor; no compliance score is inferred from application tests. SECURITY.md describes current controls and gaps.
 
+These ASVS factor-lifecycle and MFA entries are standard requirements retained for assessment tracking. They are not descriptions of active Veyra product features; Veyra retired MFA in [decision 0004](decisions/0004-mfa-retirement.md).
+
 | Versioned requirement | Chapter / section | Level | Assessment | Evidence / next step |
 |---|---|---|---|---|
 | v5.0.0-V1.1.1 | Encoding and Sanitization / Encoding and Sanitization Architecture | 2 | Unverified | Determine applicability; assess exact requirement and attach evidence |

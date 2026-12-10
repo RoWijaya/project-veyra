@@ -28,7 +28,7 @@ The native frames describe composition and reusable control states. Browser outp
 ## Django implementation
 
 - Public composition and motion changed in `home.html`, `landing.css`, `site.css`, and `site.js`. Display fonts ship locally with their license.
-- `account.css` applies the shared account form and status layout to sign-in, registration, reset, invitations, and authenticator screens.
+- `account.css` applies the shared account form and status layout to sign-in, registration, reset, and invitations.
 - `business_navigation.html`, `dashboard.html`, and `app-ui.css` put business switching near workspace identity and turn dashboard metrics into one clearly divided surface.
 - `pos.html` links directly to the current order and recent orders. Order history appears with the permission required to open it. `customer-ui.css` tightens the guest menu, filters, image and checkout proportions. Server-rendered prices retain their existing format.
 - `promotions.html` groups amount and discount type, puts campaign links together, and announces weekday changes. Inventory and purchasing share mobile-friendly surface widths. `purchasing.js` discards fetch results once the user leaves a view.

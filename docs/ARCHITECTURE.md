@@ -23,7 +23,7 @@ flowchart TD
     Background --> Providers
 ```
 
-Django's session and CSRF middleware process browser actions. ASGI wraps Channels routes with origin validation, Django authentication and MFA proof checks. In debug, an ASGI static-file handler serves assets. In production, WhiteNoise serves collected static files. Uploaded assets use scoped application views.
+Django's session and CSRF middleware process browser actions. ASGI wraps Channels routes with origin validation, Django authentication and current-session checks. In debug, an ASGI static-file handler serves assets. In production, WhiteNoise serves collected static files. Uploaded assets use scoped application views.
 
 ## Boundaries in core
 

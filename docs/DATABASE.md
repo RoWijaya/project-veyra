@@ -25,7 +25,7 @@ erDiagram
 
 | Entities | Relationships and constraints |
 | --- | --- |
-| User, GoogleIdentity, Authenticator | Email is the primary account identifier. Google binds a unique provider subject. The authenticator stores encrypted setup data, replay state and recovery digests. |
+| User, GoogleIdentity | Email is the primary account identifier. Google binds a unique provider subject. The retired authenticator table is removed by unapplied migration 0044. |
 | Business, Membership, Invitation | Business has a nullable canonical owner to preserve legacy rows after migration. Membership is unique per user and business. Its explicit permission list and inventory-location grant are independent of Django admin groups. Invitations belong to a business and record the inviting user. |
 | Location and DiningTable | A location belongs to a business. A table has a business and location, a unique name within that business and location, and independently revocable ordering-link state. |
 | Department, Workspace, WorkspaceAssignment | All derive their tenant from the business or linked membership and workspace. Assignment pairs are unique. These schema relationships are historical configuration, not active grants. |

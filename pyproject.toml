@@ -10,7 +10,6 @@ requires-python = ">=3.12"
 dependencies = [
   "Pillow>=12.2,<14",
   "Authlib>=1.9.8,<2",
-  "pyotp>=2.12,<3",
   "requests>=2.32,<3",
   "Django>=5.2,<6.2",
   "channels>=4.2,<5",
