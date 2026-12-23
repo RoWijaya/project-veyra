@@ -9,6 +9,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Order, PairedDevice, PrintJob, Product, Station
+from .observability import logger
 from .payments.midtrans import MidtransStatusUnavailable
 from .services import (
     acknowledge_print_job,
@@ -415,6 +416,13 @@ def payment_webhook(request, provider):
     except ValueError as error:
         return _error(str(error), 400)
     except Exception:
+        logger.exception(
+            "Tenant payment webhook processing failed",
+            extra={
+                "event": "payment.webhook_processing_failed",
+                "request_id": getattr(request, "request_id", None),
+            },
+        )
         return _error("Processing error", 500)
 
     return JsonResponse({"status": "ok", "transaction_status": tx.status})

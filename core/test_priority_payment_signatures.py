@@ -11,8 +11,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import PaymentConnection, PaymentTransaction
-from .services import save_payment_connection
+from .models import PaymentConnection, PaymentTransaction, Product, User
+from .observability import SafeJSONFormatter
+from .services import create_business, create_order, save_payment_connection
 from .test_audit_remediation import ShopFixture
 
 
@@ -121,6 +122,77 @@ class TenantSignatureTests(ShopFixture, TestCase):
         self.assertEqual(self.callback(self.signed(self.signature_secret, order_id="unknown")).status_code, 400)
         self.attempt.refresh_from_db()
         self.assertEqual(self.attempt.status, PaymentTransaction.Status.PENDING)
+
+    @patch("urllib.request.urlopen")
+    def test_signed_notification_with_wrong_amount_is_rejected(self, transport):
+        response = self.callback(self.signed(self.signature_secret, gross_amount="1.00"))
+        self.assertEqual(response.status_code, 400)
+        transport.assert_not_called()
+        self.attempt.refresh_from_db()
+        self.assertEqual(self.attempt.status, PaymentTransaction.Status.PENDING)
+
+    @patch("urllib.request.urlopen")
+    def test_authoritative_status_with_wrong_amount_is_not_applied(self, transport):
+        status = {**self.payload, "gross_amount": "1.00"}
+        transport.return_value = BytesIO(json.dumps(status).encode())
+        response = self.callback(self.signed(self.signature_secret))
+        self.assertEqual(response.status_code, 503)
+        self.attempt.refresh_from_db()
+        self.assertEqual(self.attempt.status, PaymentTransaction.Status.PENDING)
+
+    @patch("urllib.request.urlopen")
+    def test_tenant_signature_cannot_settle_another_tenants_attempt(self, transport):
+        other_owner = User.objects.create_user("other-payment-owner@example.invalid")
+        other_business = create_business(
+            owner=other_owner, name="Other payment shop", slug="other-payment-shop",
+        )
+        other_product = Product.objects.create(business=other_business, name="Coffee", price=25000)
+        other_order = create_order(
+            business=other_business, actor=other_owner, items=[(other_product.pk, 1)],
+            location_id=other_business.locations.get().pk,
+        )
+        other_connection = save_payment_connection(
+            business=other_business, actor=other_owner, provider="midtrans", environment="sandbox",
+            merchant_id="other-merchant", credentials={
+                "server_key": "SB-Mid-server-other-API",
+                "signature_secret_key": "other-tenant-signing",
+            },
+        )
+        other_attempt = PaymentTransaction.objects.create(
+            business=other_business, order=other_order, connection=other_connection,
+            provider="midtrans", environment="sandbox",
+            expires_at=timezone.now() + timedelta(minutes=10),
+            merchant_reference="ORD-OTHER-TENANT-FIXTURE", amount=other_order.total,
+            provider_transaction_id="other-tenant-transaction",
+        )
+
+        payload = self.signed(
+            self.signature_secret, order_id=other_attempt.merchant_reference,
+            transaction_id=other_attempt.provider_transaction_id,
+        )
+        self.assertEqual(self.callback(payload).status_code, 401)
+        transport.assert_not_called()
+        self.attempt.refresh_from_db()
+        other_attempt.refresh_from_db()
+        self.assertEqual(self.attempt.status, PaymentTransaction.Status.PENDING)
+        self.assertEqual(other_attempt.status, PaymentTransaction.Status.PENDING)
+
+    @patch(
+        "core.device_views.process_payment_webhook",
+        side_effect=RuntimeError("synthetic-secret-error"),
+    )
+    def test_unexpected_webhook_error_is_logged_without_error_details(self, process):
+        with self.assertLogs("veyra.operations", level="ERROR") as captured:
+            response = self.callback(self.signed(self.signature_secret))
+        self.assertEqual(response.status_code, 500)
+        record = next(
+            entry for entry in captured.records
+            if getattr(entry, "event", None) == "payment.webhook_processing_failed"
+        )
+        self.assertEqual(record.request_id, response["X-Request-ID"])
+        rendered = SafeJSONFormatter().format(record)
+        self.assertIn('"exception_type": "RuntimeError"', rendered)
+        self.assertNotIn("synthetic-secret-error", rendered)
 
 
 @override_settings(

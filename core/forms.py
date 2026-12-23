@@ -127,7 +127,7 @@ class PaymentConnectionForm(forms.Form):
     )
     signature_secret_key = forms.CharField(
         label="Midtrans Signature Secret Key", required=False, max_length=5000,
-        help_text="From Midtrans Dashboard, Settings, Access Keys. Required for verification.",
+        help_text="Enter the separate Signature Secret Key from the same merchant and environment.",
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     client_id = forms.CharField(label="BCA client ID", required=False, max_length=5000)
@@ -144,14 +144,48 @@ class PaymentConnectionForm(forms.Form):
     def clean(self):
         cleaned = super().clean()
         provider = cleaned.get("provider")
-        if not provider or self.errors.get("credential_bundle") or cleaned.get("credential_bundle"):
+        if not provider or self.errors.get("credential_bundle"):
             return cleaned
 
-        required = ("server_key",) if provider == PaymentConnection.Provider.MIDTRANS else ("client_id", "client_secret")
+        bundle = cleaned.get("credential_bundle")
+        if bundle:
+            if provider == PaymentConnection.Provider.MIDTRANS:
+                server_key = bundle.get("server_key", "").strip()
+                signature_secret_key = bundle.get("signature_secret_key", "").strip()
+                if not server_key:
+                    self.add_error("credential_bundle", "Midtrans Server Key is required.")
+                if not signature_secret_key:
+                    self.add_error(
+                        "credential_bundle", "Midtrans Signature Secret Key is required.",
+                    )
+                elif signature_secret_key == server_key:
+                    self.add_error("credential_bundle", "Use a separate Signature Secret Key.")
+            return cleaned
+
+        is_midtrans = provider == PaymentConnection.Provider.MIDTRANS
+        required = (
+            ("server_key", "signature_secret_key")
+            if is_midtrans else ("client_id", "client_secret")
+        )
         for field in required:
             if not cleaned.get(field) and not self.errors.get(field):
-                self.add_error(field, "Enter the credential issued by your payment provider.")
-        keys = (*required, "signature_secret_key") if provider == PaymentConnection.Provider.MIDTRANS else (*required, "channel_id")
+                message = (
+                    "Enter the separate Midtrans Signature Secret Key."
+                    if field == "signature_secret_key"
+                    else "Enter the credential issued by your payment provider."
+                )
+                self.add_error(field, message)
+        if (
+            is_midtrans
+            and cleaned.get("server_key")
+            and cleaned.get("signature_secret_key")
+            and cleaned["server_key"].strip() == cleaned["signature_secret_key"].strip()
+        ):
+            self.add_error(
+                "signature_secret_key",
+                "Use a separate Signature Secret Key, not the Server Key.",
+            )
+        keys = required if is_midtrans else (*required, "channel_id")
         cleaned["credential_bundle"] = {key: cleaned[key] for key in keys if cleaned.get(key)}
         return cleaned
 

@@ -1,3 +1,5 @@
+import json
+
 from cryptography.fernet import Fernet
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -80,14 +82,27 @@ class SharedComponentPresentationTests(TestCase):
         self.assertNotContains(form_page, 'name="credential_bundle"')
         secret = "synthetic-test-key-841"
         fields = {
-            "action": "save", "provider": "midtrans", "environment": "sandbox", "server_key": secret,
+            "action": "save", "provider": "midtrans", "environment": "sandbox",
+            "merchant_id": "component-test", "server_key": secret,
         }
         invalid = self.client.post(url, fields)
-        self.assertContains(invalid, "This field is required.")
+        self.assertContains(invalid, "Midtrans Signature Secret Key")
         self.assertNotContains(invalid, secret)
-        saved = self.client.post(url, {**fields, "merchant_id": "component-test"})
+        same_key = self.client.post(url, {**fields, "signature_secret_key": secret})
+        self.assertContains(same_key, "Use a separate Signature Secret Key")
+        self.assertFalse(PaymentConnection.objects.filter(business=self.business).exists())
+        hidden_bundle = self.client.post(url, {
+            **fields, "credential_bundle": json.dumps({"server_key": secret}),
+        })
+        self.assertEqual(hidden_bundle.status_code, 200)
+        self.assertFalse(PaymentConnection.objects.filter(business=self.business).exists())
+
+        signature_secret = "synthetic-signing-key-842"
+        saved = self.client.post(url, {**fields, "signature_secret_key": signature_secret})
         self.assertRedirects(saved, url)
         self.assertNotContains(self.client.get(url), secret)
+        self.assertNotContains(self.client.get(url), signature_secret)
         connection = PaymentConnection.objects.get(business=self.business, provider="midtrans")
         self.assertEqual(connection.merchant_id, "component-test")
         self.assertNotIn(secret, connection.credentials_ciphertext)
+        self.assertNotIn(signature_secret, connection.credentials_ciphertext)
