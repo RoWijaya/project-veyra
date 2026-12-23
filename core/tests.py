@@ -14,7 +14,7 @@ from channels.testing import WebsocketCommunicator
 from cryptography.fernet import Fernet
 from django.core import mail
 from django.core.cache import cache
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase
 from django.test.utils import override_settings
@@ -1620,20 +1620,55 @@ class AccountTests(TransactionTestCase):
         self.assertEqual(login.status_code, 302)
         self.assertEqual(self.client.session["_auth_user_id"], str(user.pk))
 
-    def test_duplicate_registration_response_does_not_confirm_account_exists(self):
+    def test_duplicate_registration_with_different_capitalization_shows_validation_error(self):
         User.objects.create_user("already@example.com", "Long-Test-Password-8843!safe")
         response = self.client.post(
             "/register/",
             {
-                "email": "already@example.com",
+                "email": "Already@Example.com",
                 "first_name": "Existing",
                 "password1": "Long-Test-Password-8843!safe",
                 "password2": "Long-Test-Password-8843!safe",
             },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '<h1 id="account-title">Your account is ready</h1>', html=True)
-        self.assertNotContains(response, "already@example.com")
+        self.assertContains(response, "This email is already registered")
+        self.assertEqual(User.objects.filter(email__iexact="already@example.com").count(), 1)
+
+    def test_registration_handles_case_insensitive_unique_constraint_race(self):
+        from .forms import RegistrationForm
+
+        original_is_valid = RegistrationForm.is_valid
+
+        def validate_then_insert_competing_user(form):
+            valid = original_is_valid(form)
+            if valid:
+                User.objects.create_user("RACE@example.com", "Long-Test-Password-8846!safe")
+            return valid
+
+        with patch("core.views.RegistrationForm.is_valid", validate_then_insert_competing_user):
+            response = self.client.post(
+                "/register/",
+                {
+                    "email": "race@example.com",
+                    "first_name": "Racing",
+                    "password1": "Long-Test-Password-8847!safe",
+                    "password2": "Long-Test-Password-8847!safe",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "This email is already registered")
+        self.assertEqual(User.objects.filter(email__iexact="race@example.com").count(), 1)
+
+    def test_database_rejects_case_insensitive_email_duplicate(self):
+        user = User.objects.create_user("Mixed@example.com", "Long-Test-Password-8848!safe")
+        User.objects.filter(pk=user.pk).update(email="Mixed@example.com")
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            User.objects.create_user("mixed@example.com", "Long-Test-Password-8849!safe")
+
+        self.assertEqual(User.objects.filter(email__iexact="mixed@example.com").count(), 1)
 
     def test_login_accepts_existing_active_account_without_verification_timestamp(self):
         user = User.objects.create_user("login@example.com", "Long-Test-Password-8844!safe")

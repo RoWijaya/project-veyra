@@ -48,6 +48,13 @@ class User(AbstractUser):
     REQUIRED_FIELDS = []
     objects = UserManager()
 
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                models.functions.Lower("email"), name="user_email_ci_unique"
+            )
+        ]
+
     def save(self, *args, **kwargs):
         self.email = self.email.strip().lower()
         return super().save(*args, **kwargs)

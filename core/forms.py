@@ -27,6 +27,7 @@ from .permissions import (
 
 
 class RegistrationForm(UserCreationForm):
+    duplicate_email_message = "This email is already registered. Sign in or reset your password."
     email = forms.EmailField()
     first_name = forms.CharField(max_length=150)
 
@@ -38,8 +39,14 @@ class RegistrationForm(UserCreationForm):
         super().__init__(*args, **kwargs)
         self.fields["email"].widget.attrs.pop("autofocus", None)
 
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError(self.duplicate_email_message)
+        return email
+
     def validate_unique(self):
-        # Registration handles the database constraint with the same public response for duplicates.
+        # Case-insensitive registration checks run in clean_email and at the database constraint.
         pass
 
 

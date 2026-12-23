@@ -214,8 +214,14 @@ def register(request):
                 AuditEvent.objects.create(actor=user, action="account.registered")
                 operation = "registration.transaction_commit"
         except IntegrityError:
-            if not User.objects.filter(email=user.email).exists():
+            if not User.objects.filter(email__iexact=user.email).exists():
                 raise
+            form.add_error("email", RegistrationForm.duplicate_email_message)
+            return render(
+                request,
+                "core/auth.html",
+                {"form": form, "title": "Create your account", "next_url": next_url},
+            )
         except DatabaseError as error:
             if settings.REGISTRATION_DB_DIAGNOSTICS:
                 request.registration_db_failure = (error, operation)
