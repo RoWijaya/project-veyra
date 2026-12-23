@@ -1447,6 +1447,42 @@ class AuditEvent(models.Model):
         raise ValueError("Audit events are append-only")
 
 
+class DatabaseAuditEvent(models.Model):
+    """Sanitized PostgreSQL row-change record written only by database triggers."""
+
+    class Operation(models.TextChoices):
+        INSERT = "INSERT", "Insert"
+        UPDATE = "UPDATE", "Update"
+        DELETE = "DELETE", "Delete"
+
+    table_name = models.CharField(max_length=63)
+    operation = models.CharField(max_length=6, choices=Operation.choices)
+    record_id = models.CharField(max_length=64)
+    occurred_at = models.DateTimeField()
+    business_id = models.UUIDField(null=True, blank=True)
+    row_actor_id = models.BigIntegerField(null=True, blank=True)
+    database_role = models.CharField(max_length=63)
+    transaction_id = models.BigIntegerField()
+    old_values = models.JSONField(null=True, blank=True)
+    new_values = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["business_id", "occurred_at"], name="core_db_audit_biz_time"),
+            models.Index(
+                fields=["table_name", "record_id", "occurred_at"],
+                name="core_db_audit_record_time",
+            ),
+            models.Index(fields=["operation", "occurred_at"], name="core_db_audit_op_time"),
+        ]
+
+    def save(self, *args, **kwargs):
+        raise ValueError("Database audit events are written by PostgreSQL triggers")
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Database audit events are append-only")
+
+
 class PrintJob(models.Model):
     class JobType(models.TextChoices):
         PREP_TICKET = "prep_ticket", "Preparation Ticket"
