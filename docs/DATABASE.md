@@ -77,4 +77,79 @@ BusinessSubscription has one business, current plan, and optional pending plan. 
 
 AuditEvent preserves important actions. PaymentWebhookEvent records replay and processing evidence. PrintJob holds a durable job linked to an order and optional printer or station. OutboxEvent holds pending delivery work. Application-level append-only protections do not replace database-role restrictions or backups.
 
-Use [migration files](../core/migrations/) for exact history. The latest core file is [0037_ordering_page_builder](../core/migrations/0037_ordering_page_builder.py), which adds drafts and publication history while preserving the previous live design fields. [Development](DEVELOPMENT.md#routine-checks) · [Backup and restore](DEPLOYMENT.md#backup-and-restore)
+## Focused UML class diagram
+
+The diagram shows core tenant, commerce, payment, and inventory relationships. It omits unrelated fields and secondary relations; all edges correspond to Django model fields.
+
+```mermaid
+classDiagram
+    class User
+    class Business
+    class Membership {
+      permissions JSON
+      active bool
+      inventory_restricted bool
+    }
+    class Location
+    class Category
+    class Product
+    class Order
+    class OrderLine
+    class OrderTender
+    class PaymentConnection
+    class PaymentTransaction
+    class OrderRefund
+    class InventoryItem
+    class InventoryBalance
+    class StockMovement
+    class OutboxEvent
+    class AuditEvent
+    class DatabaseAuditEvent {
+      table_name string
+      operation string
+      record_id string
+      occurred_at datetime
+      business_id UUID
+      row_actor_id bigint
+      database_role string
+      transaction_id bigint
+      old_values JSON
+      new_values JSON
+    }
+
+    User "1" --> "0..*" Membership
+    Business "1" --> "0..*" Membership
+    User "0..1" --> "0..*" Business : owner
+    Membership "0..*" --> "0..*" Location : inventory_locations
+    Business "1" --> "0..*" Location
+    Business "1" --> "0..*" Category
+    Business "1" --> "0..*" Product
+    Category "0..1" --> "0..*" Product
+    Business "1" --> "0..*" Order
+    Order "1" --> "0..*" OrderLine
+    Product "1" --> "0..*" OrderLine
+    Order "1" --> "0..1" OrderTender
+    Order "1" --> "0..*" PaymentTransaction
+    PaymentConnection "1" --> "0..*" PaymentTransaction
+    Order "1" --> "0..*" OrderRefund
+    InventoryItem "1" --> "0..*" InventoryBalance
+    Location "1" --> "0..*" InventoryBalance
+    InventoryItem "1" --> "0..*" StockMovement
+    Business "1" --> "0..*" OutboxEvent
+    Business "0..1" --> "0..*" AuditEvent
+    User "0..1" --> "0..*" AuditEvent : actor
+```
+
+`DatabaseAuditEvent` deliberately stores tenant and actor identifiers as values, not foreign keys. This preserves evidence if a business or user row is later removed. The audit model has no application route or Django admin registration. Row-level security denies reads for ordinary database roles; superusers and `BYPASSRLS` roles bypass it.
+
+## PostgreSQL trigger-based change audit
+
+Migration [`0045_postgresql_database_audit`](../core/migrations/0045_postgresql_database_audit.py) creates `core_databaseauditevent`, three query indexes, PostgreSQL trigger functions, and row triggers for `Business`, `Membership`, `Location`, `Category`, `Product`, `Order`, `OrderTender`, `PaymentConnection`, `PaymentTransaction`, `OrderRefund`, `InventoryItem`, `InventoryBalance`, `StockMovement`, and `PurchaseOrder`.
+
+For each committed INSERT, UPDATE, or DELETE, a trigger records table, operation, record ID, database role, transaction ID, timestamp, and tenant ID where available. `row_actor_id` is populated on INSERT only when the source row has an explicit `actor_id` or `recorded_by_id`; it describes that row's actor, not necessarily the person who later updates it. The application does not currently propagate request actors into PostgreSQL session context, so UPDATE/DELETE actor IDs remain null. `old_values` and `new_values` use a strict allowlist of operational identifiers/status/timestamps. The allowlist excludes names, email, addresses, notes, credentials, tokens, payment references, amounts, prices, and other unapproved fields. It is a partial snapshot by design, not a copy of the full row.
+
+The audit table is not attached to the row-change trigger. An insert guard rejects direct audit-row creation; update and delete guards protect rows. Forced row-level security and no SELECT policy deny reads to ordinary database roles. PostgreSQL superusers and roles with `BYPASSRLS` bypass row security; the effective hosted role must be checked before claiming stronger isolation. There is no tenant-facing route or Django admin registration. Privileged database operators can inspect the log through an authorized database connection. The table owner can truncate or alter its own audit infrastructure, so this is not tamper-proof storage.
+
+These triggers record row changes inside the same transaction. If that transaction rolls back, the audit row rolls back too. They do **not** capture every failed SQL statement or survive transaction rollback. Use PostgreSQL server error logging and an approved external log sink for failed-query diagnostics; do not describe row triggers as a database error-reporting service.
+
+Use [migration files](../core/migrations/) for exact history. Migration `0045_postgresql_database_audit` was tested on disposable local PostgreSQL. Migration `0046_user_email_case_insensitive_unique` adds case-insensitive email uniqueness after checking for existing conflicts; its account regression tests currently use isolated SQLite. Neither migration has been applied to hosted databases. [Development](DEVELOPMENT.md#routine-checks) · [Backup and restore](DEPLOYMENT.md#backup-and-restore)

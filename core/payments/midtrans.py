@@ -243,28 +243,28 @@ class MidtransAdapter(BasePaymentAdapter):
                 url, auth=(credentials["server_key"], ""), timeout=(3, 6), allow_redirects=False,
             )
             if response.status_code == 401:
-                return "failed", "Midtrans rejected the Server Key for this environment."
+                return "failed", "Midtrans rejected the Server Key. Confirm it belongs to the selected environment, then save the correct key and retry."
             if response.status_code == 403:
-                return "failed", "The Server Key lacks access to Midtrans Core API status."
+                return "failed", "This Server Key cannot read Core API status. Ask the merchant administrator to enable status access, then retry."
             if response.status_code == 404:
-                return "failed", "Midtrans could not find the reference in this environment."
+                return "failed", "No transaction matches this reference in the selected environment. Enter an existing QRIS order ID or transaction ID from this merchant."
             if not 200 <= response.status_code < 300:
-                return "failed", "Midtrans could not verify the reference. Try again later."
+                return "failed", f"Midtrans status is temporarily unavailable (HTTP {response.status_code}). Retry verification later."
             result = response.json()
         except requests.Timeout:
-            return "failed", "The Midtrans verification timed out. Try again."
+            return "failed", "Midtrans verification timed out. Check connectivity and retry; no approval was granted."
         except (requests.RequestException, ValueError):
-            return "failed", "Midtrans verification is temporarily unavailable."
+            return "failed", "Could not read the Midtrans response. Check outbound HTTPS connectivity and retry; no approval was granted."
         if not isinstance(result, dict) or str(result.get("status_code")) not in ("200", "201"):
-            return "failed", "Midtrans did not return a verifiable transaction."
+            return "failed", "Midtrans did not return a verifiable transaction. Confirm the reference and retry."
         if reference not in (result.get("order_id"), result.get("transaction_id")):
-            return "failed", "The transaction response did not match the reference."
+            return "failed", "The provider response did not match the entered reference. Check the transaction ID and retry."
         if result.get("merchant_id") != connection.merchant_id:
-            return "authenticated", "The transaction did not match the configured Merchant ID."
+            return "authenticated", "This transaction belongs to a different Merchant ID. Use a QRIS transaction from the configured merchant."
         if result.get("payment_type") != "qris" or result.get("currency", "IDR") != "IDR":
-            return "authenticated", "Use a QRIS transaction in IDR from this Midtrans merchant."
+            return "authenticated", "This is not an IDR QRIS transaction. Enter a QRIS reference from the configured merchant."
         if not valid_notification_signature(result, credentials["signature_secret_key"]):
-            return "authenticated", "The Signature Secret Key did not match the signed Midtrans response."
+            return "authenticated", "The Signature Secret Key did not validate this response. Recheck the key for the selected merchant and environment."
         return "evidence", "Merchant, QRIS history and signing key checked. Core API Write and callback approval are separate."
 
     def verify_credentials(
@@ -273,8 +273,13 @@ class MidtransAdapter(BasePaymentAdapter):
         server_key = credentials.get("server_key", "").strip()
         if not server_key:
             return False, "server_key is required"
+        if (
+            connection.environment == "production"
+            and server_key.startswith("SB-Mid-server-")
+        ):
+            return False, "This looks like a Sandbox Server Key. Select Sandbox or save the merchant's Production key; it was not sent to Midtrans."
         if connection.environment == "sandbox" and not (
             server_key.startswith("SB-Mid-server-") or "sandbox" in server_key.lower()
         ):
-            return False, "Sandbox server_key typically starts with 'SB-Mid-server-'"
+            return False, "This does not look like a Sandbox Server Key. Copy the Server Key from the merchant's Sandbox environment and save it again."
         return True, "Valid credential format"

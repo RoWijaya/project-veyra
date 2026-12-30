@@ -1,6 +1,6 @@
 # Veyra feature status
 
-This is the current implementation inventory, checked on 2026-12-10. [Product requirements](PRD.md) describe the target. [Dated release and browser evidence](RELEASE-HISTORY.md) describes prior checkpoints. [Testing](TESTING.md) records current verification and its limits.
+This is the current implementation inventory, checked on 2026-12-11. [Product requirements](PRD.md) describe the target. [Dated release and browser evidence](RELEASE-HISTORY.md) describes prior checkpoints. [Testing](TESTING.md) records current verification and its limits.
 
 [Accounts and Management](#account-and-management) · [Orders and stations](#orders-catalog-and-stations) · [Inventory and finance](#inventory-and-finance) · [Platform and delivery](#platform-quality-and-delivery)
 
@@ -66,10 +66,11 @@ This is the current implementation inventory, checked on 2026-12-10. [Product re
 | Private Supabase archive | **Implemented, external verification pending** | [Storage integration](../core/media_storage.py), outbox and requeue command. Transport tests are simulated. Hosted bucket permissions, delivery and recovery remain open. |
 | SMTP and Resend delivery | **Implemented, external verification pending** | [Mail settings](../config/settings.py) and [Resend backend](../core/email_backend.py). Local console and mocked HTTP evidence. Hosted sender, actual delivery and durable retry remain open. |
 | Logs, readiness and outbox retries | **Implemented and locally verified** | [Observability](../core/observability.py) and [operations](OPERATIONS.md). Dependency health and sanitized request logs exist. |
+| PostgreSQL trigger change audit | **Implemented, migration verified on disposable PostgreSQL** | [Audit migration](../core/migrations/0045_postgresql_database_audit.py) records allowlisted changes on selected business-critical tables. It does not persist failed transactions or expose a tenant-facing audit viewer. Hosted migration status is unverified. |
 | Monitoring and hosted delivery | **Partially implemented** | Private staging Compose supervises ASGI and four workers. Heartbeat and queue checks passed locally, including the stopped outbox drill. Hosted TLS/WSS, alert delivery and recovery objectives remain external. [Staging and recovery](DEPLOYMENT.md) |
 | Security assurance and performance | **Partially implemented** | [Security](SECURITY.md) and [ASVS register](ASVS-VERIFICATION.md) describe controls. Independent assessment, production TLS/proxy review and load/capacity evidence remain open. |
 | Landing, shared UI and accessibility | **Partially implemented** | The 2026-12-07 pass improved shared buttons, desktop workspace navigation, the overview, and access to checkout in POS and guest ordering. Browser checks covered 21 routes and exercised the changed workflows. Full screen-reader and physical-device acceptance remain open. [UI handoff](UI-DESIGN-HANDOFF.md) · [Polish verification](TESTING.md#interface-polish-2026-12-07) |
 
 ## Current verification boundary
 
-The 2026-12-10 revalidation passed all 303 Django tests on isolated PostgreSQL 17 and Redis 7. Django checks, migration drift, and actual Channels group delivery passed. The Redis-backed account-counter regression also passed separately with production cache settings. The older 231-test result and 38-route browser matrix remain dated history, not the current suite count. Provider mocks and local browser evidence do not establish hosted acceptance. [Current verification](TESTING.md#full-suite-revalidation-2026-12-10) · [Deployment gates](DEPLOYMENT.md)
+The latest 2026-12-11 revalidation passed all 318 Django tests on isolated PostgreSQL 17 and Redis 7, including the new database-audit trigger tests. Django checks, migration drift, trigger migration apply/rollback/reapply, and trigger behavior passed on disposable local PostgreSQL. The 303-test 2026-12-10 result and older 231-test result are dated history. Provider mocks and local browser evidence do not establish hosted acceptance. [Latest UAS verification](TESTING.md#uas-database-audit-implementation) · [Deployment gates](DEPLOYMENT.md)

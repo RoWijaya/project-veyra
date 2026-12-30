@@ -44,6 +44,8 @@ flowchart LR
 
 Management resolves the business, active membership or owner, permission, and location scope where implemented. Paired stations use separate capabilities. PostgreSQL is authoritative for price, order status, stock, billing, and pending events. [Architecture](docs/ARCHITECTURE.md) · [Data model](docs/DATABASE.md)
 
+See the [UAS technical compliance guide](docs/uas/README.md) for academic architecture, workflow, role, audit, security-evidence, and scalability documentation.
+
 ## Run locally on Windows
 
 Open the checkout in PowerShell with Git, Docker Desktop or Docker Engine with Compose, and Python installed. This example uses Python 3.14. Select another installed Python 3.12 or newer if needed.

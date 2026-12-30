@@ -1,5 +1,7 @@
 # Veyra feature implementation register
 
+> Historical snapshot from the 2026-11-25 audit and 2026-11-26 implementation pass. Use [FEATURE-STATUS.md](FEATURE-STATUS.md) for current status; later account, security, and verification decisions supersede this register.
+
 Status snapshot for the 2026-11-25 audit and the 2026-11-26 Priority 0 implementation on the `update` working tree at `698ea19`. Feature IDs and status labels match the comprehensive audit exactly. The linked evidence identifies source, routes and relevant tests. Practical sequencing and acceptance criteria are in the roadmap. [Detailed audit](PRODUCT-FEATURE-AUDIT.md) · [Roadmap](PRODUCT-ROADMAP.md)
 
 | Status | Individual features |

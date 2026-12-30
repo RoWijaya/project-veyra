@@ -17,6 +17,27 @@ Use ``--keepdb`` only when intentionally reusing an isolated test database. Test
 
 Use public HTTP and ASGI workflows for regressions where practical. Service-level tests cover domain invariants. PostgreSQL is important for real transaction and constraint behavior. Redis tests cover group delivery and stream authorization. The suite simulates remote providers or controlled failure conditions. Its results do not establish live provider acceptance.
 
+## Isolated PostgreSQL payment concurrency tests
+
+`compose.payment-test.yaml` starts only a test-named PostgreSQL database and Redis service. Both data directories are tmpfs, both host ports bind to loopback, and the compose file has no persistent volumes. Use a disposable password and never set these variables to an existing or Production database.
+
+```powershell
+$env:VEYRA_PAYMENT_TEST_POSTGRES_PASSWORD = '<temporary-test-only-password>'
+docker compose -p veyra-payment-test -f compose.payment-test.yaml up -d --wait
+
+$env:DJANGO_DEBUG = '1'
+$env:DJANGO_SQLITE_TEST = '0'
+$env:DATABASE_URL = 'postgresql://veyra_payment_test:<url-encoded-password>@127.0.0.1:55439/veyra_payment_test'
+$env:REDIS_URL = 'redis://127.0.0.1:55440/0'
+.\.venv\Scripts\python.exe manage.py test core.test_audit_remediation.TenderConcurrencyTests core.test_refunds.RefundConcurrencyTests --noinput
+
+docker compose -p veyra-payment-test -f compose.payment-test.yaml down
+```
+
+Set `VEYRA_PAYMENT_TEST_POSTGRES_PORT` or `VEYRA_PAYMENT_TEST_REDIS_PORT` before `up` if the defaults are occupied, then use those same ports in `DATABASE_URL` and `REDIS_URL`. The test role is created inside the disposable PostgreSQL container with permission to create Django's temporary `test_veyra_payment_test` database. Django migrations run only against that temporary database.
+
+Payment-relevant PostgreSQL concurrency cases are `TenderConcurrencyTests.test_concurrent_tenders_record_one_collection`, `TenderConcurrencyTests.test_provider_confirmation_wins_during_an_inflight_charge`, and `RefundConcurrencyTests.test_concurrent_refunds_cannot_exceed_capture`. Platform billing has a separate case, `BillingConcurrencyTests.test_concurrent_plan_requests_create_one_invoice`. These cases are skipped by SQLite because it does not implement the required row locks. Do not run them against `compose.yaml`, a shared development database, Preview, or Production.
+
 ## Email verification retirement — 2026-12-10
 
 The focused account-mail, registration, login, password recovery, QStash, OIDC and staging-adapter suite passed: 48 tests on in-memory SQLite. Django `check` reported no issues, and `makemigrations --check --dry-run` reported no model changes. The SQLite test run did not connect to PostgreSQL, Redis, SMTP, Resend or QStash. It is focused regression evidence, not a full-suite or hosted acceptance result.
@@ -79,6 +100,24 @@ Additional checks passed: `manage.py check`; migration drift check; `migrate --n
 `manage.py check --deploy` had one advisory, `security.W021`, because HSTS preload is not enabled. The application did not enable preload without domain-owner review. Full-repository Ruff reported 1,069 style findings, mostly line length; no mass autofix was applied. `pip-audit`, Semgrep, and Bandit were unavailable in this environment. A previous pinned-direct dependency scan is historical evidence, not a scan performed in this run.
 
 An initial full-suite attempt used `DJANGO_DEBUG=0` and produced 206 failures and 31 errors. It used production-style redirects instead of the project's local test mode. No source changes occurred between attempts. The suite was rerun with `DJANGO_DEBUG=1` and passed all 303 tests. The failed invocation is recorded as a test-configuration mismatch, not hidden or counted as the final result.
+
+## UAS database audit implementation, 2026-12-11
+
+The PostgreSQL trigger migration and full test suite ran against a uniquely named local Docker Compose project with PostgreSQL 17 and Redis 7. Both service data directories used tmpfs; the project used a private Compose network and random loopback ports. No existing containers or named volumes were used. Django received explicit loopback service URLs, `DJANGO_SQLITE_TEST=0`, debug-only test settings, console mail, disabled QStash publishing, and no Vercel runtime setting. Hosted Supabase, Upstash, SMTP, payment providers, QStash, Vercel, and Production were not contacted.
+
+| Check | Result |
+| --- | --- |
+| Full Django suite | **318 passed, 0 failed, 0 errors, 0 skipped**; 598.573 seconds. This includes the four new PostgreSQL audit tests. |
+| `manage.py check` | PASS; no issues. |
+| `makemigrations --check --dry-run` | PASS; no model drift. |
+| Migration apply | PASS; all project migrations, including `core.0045_postgresql_database_audit`, applied to the disposable PostgreSQL database. |
+| Migration rollback | PASS; rollback to `core.0044` removed the audit table and all 14 row-change triggers. |
+| Migration reapply | PASS; reapplying `core.0045` restored the audit table, all 14 row-change triggers, and forced row-level security. |
+| Trigger behavior | PASS; INSERT, UPDATE, DELETE, allowlisted snapshots, sensitive-field exclusion, row actor/tenant context, direct-insert rejection, and no recursive audit trigger were exercised. |
+
+The first full-suite attempt was stopped after discovering that a proposed audit-table `TRUNCATE` guard blocked Django's `TransactionTestCase` cleanup. That guard was removed; ordinary test cleanup and the final full-suite run passed. Audit table owners remain able to truncate or alter their own audit infrastructure. Ordinary roles have no SELECT policy; hosted database roles with superuser or `BYPASSRLS` remain a deployment review item.
+
+The migration was applied only to the disposable local database. It remains unapplied to Preview and Production.
 
 ## Priority 0 implementation 2026-11-26
 

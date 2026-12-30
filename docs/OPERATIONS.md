@@ -20,6 +20,8 @@ For a database-only Preview check, ``GET /internal/preview/database-ready/`` is 
 
 ## Logging and triage
 
+- `core.observability.SafeJSONFormatter` emits allowlisted structured JSON to process stdout. Request logs include request ID, route pattern, method, status and duration; exception text and tracebacks are intentionally omitted. Vercel or the selected host controls external log persistence, search, retention and alerts. Veyra has no administrator-facing error-log viewer.
+- Application errors and operational events are not the same as security audit events. `AuditEvent` records selected application actions. PostgreSQL `DatabaseAuditEvent` triggers record allowlisted row changes for selected tables; they do not capture statements that fail and roll back. Business reports aggregate sales data and are not error reports.
 - Use the response's ``X-Request-ID``, timestamp and route pattern to locate ``request.completed``. Allowlisted app events carry method, route pattern, duration and status without raw paths, request bodies, tokens, or arbitrary exception text. Keep reverse proxy access logs and debug console mail private.
 - Check dependency readiness, then worker supervision. Check unpublished outbox count, oldest creation time, attempts and next retry. Confirm the current resource in an authorized browser after reconnect.
 - For access issues, confirm owner or membership, active state, permission, applicable location and entitlements. Revoke a lost device in Management. Password recovery uses expiring reset tokens and preserves normal sign-in protections.
@@ -41,6 +43,8 @@ Worker heartbeats and aggregate queue diagnostics are available in the staging i
 4. Resolve balance and receipt differences after confirmed evidence. Operational order cancellation is a separate action.
 
 [Payment and refund lifecycle](PAYMENTS.md) · [Security and recovery](SECURITY.md)
+
+[UAS technical compliance guide](uas/README.md) · [Database audit design](DATABASE.md#postgresql-trigger-based-change-audit)
 
 
 ## Replica progress and queue incident response

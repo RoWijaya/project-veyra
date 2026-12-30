@@ -14,8 +14,24 @@
     <div data-guest-payment-pending data-qr-expires="{% if payment.qr_available %}{{ payment.expires_at|date:'c' }}{% endif %}"{% if order.payment_status != "pending" or order.status == "cancelled" %} hidden{% endif %}>
       {% if order.payment_status == "pending" and order.status != "cancelled" %}
       {% if payment.status == "initiating" %}<p>Waiting for QRIS confirmation. Check the earlier attempt before paying again.</p>{% endif %}
-      {% if payment.qr_available and payment.qr_payload %}<img class="payment-qr" src="{% url 'guest_order_payment_qr' order.pk %}" alt="QRIS payment code" width="240" height="240">{% endif %}
+      {% if payment.qr_available and payment.qr_payload %}
+      <img class="payment-qr" src="{% url 'guest_order_payment_qr' order.pk %}" alt="QRIS payment code. Scan with your mobile banking or e-wallet app." width="320" height="320">
+      <p>Scan this code with your mobile banking or e-wallet app. Confirm the recipient and amount before paying.</p>
+      {% elif payment.qr_available %}
+      <p role="status">The QR image is unavailable right now. Please ask the business team to check this payment before trying again.</p>
+      {% endif %}
       {% if payment.qr_available %}<p data-qr-expiry>QRIS expires {{ payment.expires_at|date:"H:i" }}.</p>{% endif %}
+      {% if sandbox_qr_url %}
+      <div class="sandbox-qr-link" data-qr-expiry>
+        <label for="sandbox-qr-image-url">Temporary QR image URL for the Midtrans Sandbox Simulator</label>
+        <div class="sandbox-qr-copy">
+          <input id="sandbox-qr-image-url" type="url" value="{{ sandbox_qr_url }}" readonly spellcheck="false" aria-describedby="sandbox-qr-help sandbox-qr-copy-status">
+          <button class="button button-dark" type="button" data-sandbox-qr-copy>Copy URL</button>
+        </div>
+        <p id="sandbox-qr-help">Sandbox testing only. Paste this temporary link into the simulator; it reveals only the QR image and expires in five minutes.</p>
+        <p id="sandbox-qr-copy-status" role="status" aria-live="polite" data-sandbox-qr-copy-status></p>
+      </div>
+      {% endif %}
       {% endif %}
     </div>
     {% if order.payment_method == "qris" and order.payment_status != "paid" and not payment_needs_review %}<form method="post" data-guest-payment-retry{% if payment.qr_available or order.status == "cancelled" or order.status == "completed" %} hidden{% endif %}>{% csrf_token %}<button class="button button-dark">{% if order.payment_status == "pending" %}Check QRIS status{% else %}Try QRIS again{% endif %}</button></form>{% endif %}

@@ -1,11 +1,26 @@
 import json
+from datetime import timedelta
+from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
+from django.core import signing
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from .models import Membership, PaymentConnection, Printer, Product, User
-from .services import create_business
+from .models import (
+    DiningTable,
+    Membership,
+    Order,
+    PaymentConnection,
+    PaymentTransaction,
+    Printer,
+    Product,
+    User,
+)
+from .permissions import order_tracking_cookie_name, order_tracking_cookie_signer
+from .services import create_business, create_order, save_payment_connection
 
 
 class AccountRecoveryPresentationTests(TestCase):
@@ -106,3 +121,105 @@ class SharedComponentPresentationTests(TestCase):
         self.assertEqual(connection.merchant_id, "component-test")
         self.assertNotIn(secret, connection.credentials_ciphertext)
         self.assertNotIn(signature_secret, connection.credentials_ciphertext)
+
+
+@override_settings(PAYMENT_CREDENTIALS_ENCRYPTION_KEY=Fernet.generate_key().decode())
+class GuestPaymentQRPresentationTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("guest-payment-owner@example.invalid")
+        self.business = create_business(
+            owner=self.owner, name="Sandbox Cafe", slug="sandbox-cafe"
+        )
+        self.location = self.business.locations.get(name="Main location")
+        self.table = DiningTable.objects.create(
+            business=self.business, location=self.location, name="Table 1"
+        )
+        self.product = Product.objects.create(
+            business=self.business, name="Iced coffee", price=25000
+        )
+        self.connection = save_payment_connection(
+            business=self.business,
+            actor=self.owner,
+            provider=PaymentConnection.Provider.MIDTRANS,
+            environment=PaymentConnection.Environment.SANDBOX,
+            merchant_id="sandbox-merchant",
+            credentials={
+                "server_key": "synthetic-sandbox-key",
+                "signature_secret_key": "synthetic-signature-key",
+            },
+        )
+        self.tracking_token = "guest-tracking-token"
+        self.order = create_order(
+            business=self.business,
+            actor=None,
+            items=[(self.product.pk, 1)],
+            order_type=Order.OrderType.DINE_IN,
+            table=self.table,
+            guest_tracking_token=self.tracking_token,
+            payment_method=Order.PaymentMethod.QRIS,
+            payment_provider=PaymentConnection.Provider.MIDTRANS,
+        )
+        self.order.payment_status = Order.PaymentStatus.PENDING
+        self.order.save(update_fields=["payment_status"])
+        self.payment = PaymentTransaction.objects.create(
+            business=self.business,
+            order=self.order,
+            connection=self.connection,
+            provider=PaymentConnection.Provider.MIDTRANS,
+            environment=PaymentConnection.Environment.SANDBOX,
+            amount=self.order.total,
+            qr_payload="synthetic-sandbox-qris-payload",
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+        self.tracking_url = reverse("guest_order_tracking", args=[self.order.pk])
+
+    def authorize_guest(self, client):
+        client.cookies[order_tracking_cookie_name(self.order.pk)] = (
+            order_tracking_cookie_signer(self.order.pk).sign(self.tracking_token)
+        )
+
+    def test_guest_qr_is_large_and_simulator_link_is_limited_and_temporary(self):
+        self.assertEqual(Client().get(self.tracking_url, secure=True).status_code, 404)
+        self.authorize_guest(self.client)
+        page = self.client.get(self.tracking_url, secure=True)
+        self.assertContains(page, 'width="320" height="320"')
+        self.assertContains(page, "Confirm the recipient and amount before paying.")
+        self.assertContains(page, "Temporary QR image URL for the Midtrans Sandbox Simulator")
+        self.assertNotContains(page, "api.sandbox.midtrans.com")
+        self.assertNotContains(page, "synthetic-sandbox-key")
+        self.assertIn("no-store", page["Cache-Control"])
+
+        image_url = page.context["sandbox_qr_url"]
+        self.assertTrue(image_url.startswith("https://testserver/"))
+        image_path = urlsplit(image_url).path
+        image = Client().get(image_path, secure=True)
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image["Content-Type"], "image/svg+xml")
+        self.assertIn("no-store", image["Cache-Control"])
+        self.assertEqual(image["Referrer-Policy"], "no-referrer")
+        self.assertIn(b"<svg", image.content)
+
+        token = image_path.rsplit("/", 1)[-1][:-4]
+        tampered = reverse("sandbox_payment_qr_image", args=[token + "x"])
+        self.assertEqual(Client().get(tampered, secure=True).status_code, 404)
+
+        now = timezone.now().timestamp()
+        with patch("django.core.signing.time.time", return_value=now + 301):
+            self.assertEqual(Client().get(image_path, secure=True).status_code, 404)
+
+    def test_sandbox_image_capability_rejects_production_or_expired_attempts(self):
+        self.authorize_guest(self.client)
+        self.payment.environment = PaymentConnection.Environment.PRODUCTION
+        self.payment.save(update_fields=["environment"])
+        production_page = self.client.get(self.tracking_url, secure=True)
+        self.assertEqual(production_page.context["sandbox_qr_url"], "")
+
+        self.payment.environment = PaymentConnection.Environment.SANDBOX
+        self.payment.expires_at = timezone.now() - timedelta(seconds=1)
+        self.payment.save(update_fields=["environment", "expires_at"])
+        capability = signing.dumps(
+            {"order_id": str(self.order.pk), "payment_id": str(self.payment.pk)},
+            salt="veyra-sandbox-qr-image",
+        )
+        expired_image = reverse("sandbox_payment_qr_image", args=[capability])
+        self.assertEqual(Client().get(expired_image, secure=True).status_code, 404)

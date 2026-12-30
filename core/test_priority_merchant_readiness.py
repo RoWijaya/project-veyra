@@ -4,8 +4,10 @@ from unittest.mock import Mock, patch
 import requests
 from cryptography.fernet import Fernet
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import PaymentConnection
 from .test_audit_remediation import ShopFixture
@@ -50,15 +52,56 @@ class MerchantReadinessTests(ShopFixture, TestCase):
         self.assertEqual(self.connection.verification_state, PaymentConnection.Verification.VERIFIED)
         self.assertIsNotNone(self.connection.verified_at)
 
+    def test_sandbox_approval_cannot_approve_a_production_connection(self):
+        self.connection.environment = PaymentConnection.Environment.PRODUCTION
+        self.connection.verification_state = PaymentConnection.Verification.EVIDENCE
+        self.connection.last_verification_at = timezone.now()
+        self.connection.save(update_fields=[
+            "environment", "verification_state", "last_verification_at",
+        ])
+
+        with self.assertRaisesRegex(CommandError, "verify the current Midtrans credentials"):
+            call_command(
+                "approve_tenant_qris",
+                business=self.business.slug,
+                environment=PaymentConnection.Environment.SANDBOX,
+                evidence="sandbox-only-approval",
+            )
+
+        self.connection.refresh_from_db()
+        self.assertEqual(self.connection.environment, PaymentConnection.Environment.PRODUCTION)
+        self.assertEqual(self.connection.verification_state, PaymentConnection.Verification.EVIDENCE)
+        self.assertIsNone(self.connection.verified_at)
+        self.assertEqual(self.connection.approval_reference, "")
+
+    @patch("core.payments.midtrans.requests.get")
+    def test_sandbox_key_is_not_sent_to_production_endpoint(self, transport):
+        self.connection.environment = PaymentConnection.Environment.PRODUCTION
+        self.connection.save(update_fields=["environment"])
+
+        self.verify()
+
+        self.connection.refresh_from_db()
+        self.assertIsNone(self.connection.verified_at)
+        self.assertIn("Sandbox Server Key", self.connection.last_verification_result)
+        self.assertContains(self.client.get(self.url), "Sandbox Server Key")
+        transport.assert_not_called()
+
     @patch("core.payments.midtrans.requests.get")
     def test_errors_leave_checkout_disabled_and_persist_safe_status(self, transport):
-        for status in (401, 403, 404, 502):
+        for status, expected in (
+            (401, "Confirm it belongs to the selected environment"),
+            (403, "cannot read Core API status"),
+            (404, "No transaction matches this reference"),
+            (502, "temporarily unavailable"),
+        ):
             with self.subTest(status=status):
                 transport.return_value = Mock(status_code=status)
                 self.verify()
                 self.connection.refresh_from_db()
                 self.assertEqual(self.connection.verification_state, PaymentConnection.Verification.FAILED)
                 self.assertIsNone(self.connection.verified_at)
+                self.assertIn(expected, self.connection.last_verification_result)
         transport.return_value = self.reply(merchant_id="different-merchant")
         self.verify()
         self.connection.refresh_from_db()

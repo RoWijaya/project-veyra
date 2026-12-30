@@ -1668,9 +1668,9 @@ def verify_payment_connection(*, business, connection_id, actor, reference=""):
         elif not credentials.get("signature_secret_key", "").strip() or (
             credentials["signature_secret_key"].strip() == credentials["server_key"].strip()
         ):
-            message = "Enter the Midtrans Signature Secret Key from the merchant dashboard."
+            message = "Enter the distinct Signature Secret Key for this merchant and environment. No approval was granted."
         elif not reference or len(reference) > 120 or not reference.isascii() or not reference.isprintable():
-            message = "Enter an existing QRIS order or transaction ID from this merchant and environment."
+            message = "Enter the exact order ID or transaction ID of an existing QRIS payment from this merchant and environment (up to 120 printable ASCII characters)."
         else:
             state, message = adapter.check_qris_evidence(
                 connection=connection, credentials=credentials, reference=reference,

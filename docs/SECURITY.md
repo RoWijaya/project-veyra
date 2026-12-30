@@ -46,3 +46,11 @@ Back up PostgreSQL and the separate encryption and application signing keys thro
 ## Open assurance
 
 The test suite covers scoped HTTP routes, password and Google authentication, signed guest and device access, CSRF, uploads, and payment invariants in local or simulated environments. The ASVS register has no formal acceptance. Hosted review still needs a trusted TLS proxy and log collector, secrets and recovery controls, live provider callback verification, abuse-control and capacity testing, and independent security review. [Test evidence](TESTING.md) · [Incident procedures](OPERATIONS.md)
+
+## Database change audit
+
+Migration `0045_postgresql_database_audit` adds PostgreSQL trigger records for selected business, membership, catalog, order, payment, inventory, and purchasing tables. Trigger snapshots use a strict operational-field allowlist; they do not store names, contact details, credentials, tokens, payment references, prices, or amounts. Tenant IDs are stored as values, not foreign keys, so records survive deletion. Forced row-level security and no SELECT policy deny reads to ordinary database roles. Superusers and `BYPASSRLS` roles bypass that control, so the effective hosted role still needs review. There is no application or Django-admin audit viewer.
+
+This is row-change auditing, not failed-query logging. Trigger inserts share the source transaction and disappear if it rolls back. Database administrators who need failed SQL diagnostics must use PostgreSQL server logs and a protected external log sink. The trigger migration and behavior were verified only on disposable local PostgreSQL; hosted databases were not accessed or migrated.
+
+[Trigger design and exact table list](DATABASE.md#postgresql-trigger-based-change-audit) · [Dated test evidence](TESTING.md#uas-database-audit-implementation)

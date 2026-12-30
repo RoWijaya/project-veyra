@@ -189,6 +189,7 @@ urlpatterns = [
          customer_views.guest_ordering_theme, name="guest_ordering_theme"),
     path("order/<uuid:order_id>/status/", views.guest_order_tracking, name="guest_order_tracking"),
     path("order/<uuid:order_id>/payment.svg", views.guest_order_payment_qr, name="guest_order_payment_qr"),
+    path("order/sandbox-qr/<str:token>.svg", views.sandbox_payment_qr_image, name="sandbox_payment_qr_image"),
     path(
         "invitations/<slug:slug>/<str:token>/accept/",
         views.accept_invitation_view,

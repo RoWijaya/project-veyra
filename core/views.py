@@ -120,6 +120,8 @@ from .services import (
     verify_payment_connection,
 )
 
+SANDBOX_QR_LINK_MAX_AGE = 300
+
 
 def home(request):
     video_path = "core/landing/veyra-story.mp4"
@@ -943,14 +945,44 @@ def guest_order_tracking(request, order_id):
             messages.error(request, "We could not confirm QRIS. Check the existing payment before paying again.")
         return redirect("guest_order_tracking", order_id=order.pk)
     payment_needs_review = order.payments.filter(status=PaymentTransaction.Status.REVIEW).exists()
-    payment = order.payments.order_by("-created_at").first() if not payment_needs_review else None
+    payment = (
+        order.payments.select_related("connection").order_by("-created_at").first()
+        if not payment_needs_review else None
+    )
+    sandbox_qr_url = ""
+    if (
+        request.is_secure()
+        and payment
+        and payment.provider == PaymentConnection.Provider.MIDTRANS
+        and payment.environment == PaymentConnection.Environment.SANDBOX
+        and payment.connection.provider == PaymentConnection.Provider.MIDTRANS
+        and payment.connection.environment == PaymentConnection.Environment.SANDBOX
+        and payment.qr_available
+        and payment.qr_payload
+        and order.source in Order.GUEST_SOURCES
+        and order.status != Order.Status.CANCELLED
+        and order.payment_status == Order.PaymentStatus.PENDING
+    ):
+        capability = signing.dumps(
+            {"order_id": str(order.pk), "payment_id": str(payment.pk)},
+            salt="veyra-sandbox-qr-image",
+        )
+        sandbox_qr_url = request.build_absolute_uri(
+            reverse("sandbox_payment_qr_image", args=[capability])
+        )
     from .refunds import refund_total
     from .models import OrderRefund
 
     refunded = refund_total(order.refunds.filter(status=OrderRefund.Status.SUCCEEDED))
-    return render(request, "core/guest_order_tracking.html", {
-        "order": order, "payment": payment, "refunded": refunded, "payment_needs_review": payment_needs_review,
+    response = render(request, "core/guest_order_tracking.html", {
+        "order": order,
+        "payment": payment,
+        "refunded": refunded,
+        "payment_needs_review": payment_needs_review,
+        "sandbox_qr_url": sandbox_qr_url,
     })
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @require_safe
@@ -963,15 +995,66 @@ def guest_order_payment_qr(request, order_id):
     tx = order.payments.filter(
         status=PaymentTransaction.Status.PENDING, expires_at__gt=timezone.now()
     ).order_by("-created_at").first()
-    if not tx or not tx.qr_payload or order.payments.filter(status=PaymentTransaction.Status.REVIEW).exists():
+    if (
+        not tx
+        or not tx.qr_payload
+        or tx.currency != "IDR"
+        or tx.amount != order.total
+        or order.payments.filter(status=PaymentTransaction.Status.REVIEW).exists()
+    ):
         raise Http404
+    return _qris_svg_response(tx.qr_payload)
+
+
+@require_safe
+def sandbox_payment_qr_image(request, token):
+    try:
+        payload = signing.loads(
+            token, salt="veyra-sandbox-qr-image", max_age=SANDBOX_QR_LINK_MAX_AGE
+        )
+    except signing.BadSignature:
+        raise Http404 from None
+    if not isinstance(payload, dict):
+        raise Http404
+    try:
+        order_id = uuid.UUID(payload["order_id"])
+        payment_id = uuid.UUID(payload["payment_id"])
+    except (KeyError, TypeError, ValueError):
+        raise Http404 from None
+    payment = PaymentTransaction.objects.select_related("order", "connection").filter(
+        pk=payment_id,
+        order_id=order_id,
+        order__source__in=Order.GUEST_SOURCES,
+    ).first()
+    if (
+        not payment
+        or payment.provider != PaymentConnection.Provider.MIDTRANS
+        or payment.environment != PaymentConnection.Environment.SANDBOX
+        or payment.connection.provider != PaymentConnection.Provider.MIDTRANS
+        or payment.connection.environment != PaymentConnection.Environment.SANDBOX
+        or payment.status != PaymentTransaction.Status.PENDING
+        or payment.expires_at <= timezone.now()
+        or payment.currency != "IDR"
+        or payment.amount != payment.order.total
+        or not payment.qr_payload
+        or payment.order.status == Order.Status.CANCELLED
+        or payment.order.payment_status != Order.PaymentStatus.PENDING
+        or payment.order.payments.filter(status=PaymentTransaction.Status.REVIEW).exists()
+    ):
+        raise Http404
+    return _qris_svg_response(payment.qr_payload)
+
+
+def _qris_svg_response(payload):
     from qrcode.image.svg import SvgPathImage
 
-    image = qrcode.make(tx.qr_payload, image_factory=SvgPathImage, box_size=8, border=4)
+    image = qrcode.make(payload, image_factory=SvgPathImage, box_size=10, border=4)
     output = io.BytesIO()
     image.save(output)
     response = HttpResponse(output.getvalue(), content_type="image/svg+xml")
     response["Cache-Control"] = "no-store"
+    response["Referrer-Policy"] = "no-referrer"
+    response["X-Content-Type-Options"] = "nosniff"
     return response
 
 

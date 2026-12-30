@@ -471,4 +471,21 @@ document.addEventListener("DOMContentLoaded", () => {
     updateTracking();
     if (qrExpiry > Date.now()) window.setTimeout(updateTracking, qrExpiry - Date.now() + 20);
   }
+
+  const sandboxQrCopy = document.querySelector("[data-sandbox-qr-copy]");
+  if (sandboxQrCopy) {
+    const qrUrl = document.querySelector("#sandbox-qr-image-url");
+    const status = document.querySelector("[data-sandbox-qr-copy-status]");
+    sandboxQrCopy.addEventListener("click", async () => {
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable");
+        await navigator.clipboard.writeText(qrUrl.value);
+        status.textContent = "Copied. Paste the URL into the Midtrans Sandbox Simulator.";
+      } catch {
+        qrUrl.focus();
+        qrUrl.select();
+        status.textContent = "Clipboard access is unavailable. The URL is selected; copy it manually.";
+      }
+    });
+  }
 });

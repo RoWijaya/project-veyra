@@ -2,6 +2,18 @@
 
 Veyra is a Django modular monolith. [config](../config/) contains runtime configuration and root routing. One application, [core](../core/), uses a shared PostgreSQL schema. Django serves browser pages and the restricted station API. Separate local worker processes use the same code and database.
 
+## Architecture pattern and tiers
+
+Django uses Model-View-Template (MVT): models represent persisted domain data, views coordinate requests and responses, and templates render HTML. In the lecturer's MVC terms, Django views perform the controller role and templates perform the presentation-view role. Veyra is best described as a **multi-tier modular monolith**, not microservices: presentation, application logic, and data/infrastructure have distinct responsibilities, while the Django application remains one deployable codebase.
+
+| Logical tier | Veyra components |
+| --- | --- |
+| Presentation | Django templates, HTML, CSS, JavaScript, browser forms, guest storefront, and station JSON clients. |
+| Application and business logic | Django URL routing, middleware, forms, views, authorization helpers, domain services, ASGI, and Channels consumers. |
+| Data and infrastructure | PostgreSQL, Redis, background workers, and external identity, email, payment, and storage providers. |
+
+These are logical boundaries, not separate application services. PostgreSQL and Redis are infrastructure dependencies. Workers use the same Django project and domain code.
+
 ## Request and event flow
 
 ```mermaid
@@ -22,6 +34,47 @@ flowchart TD
     Background["Billing and refund workers"] --> DB
     Background --> Providers
 ```
+
+The main browser flows follow this order:
+
+```mermaid
+flowchart TD
+    Register[Register or sign in] --> Business[Create or select business]
+    Business --> Staff[Grant explicit collaborator permissions]
+    Business --> Menu[Manage catalog and ordering page]
+    Menu --> Guest[Guest opens signed table or pickup link]
+    Guest --> Cart[Server validates cart, options, voucher and price]
+    Cart --> Order[Commit order and outbox event]
+    Order --> Collection{Collection path}
+    Collection -->|Cash or terminal card| POS[Authorized staff records tender]
+    Collection -->|QRIS| Provider[External provider and signed callback]
+    POS --> Preparation[Station queue and kitchen/bar status]
+    Provider --> Preparation
+    Preparation --> Inventory[Recipe stock movement and live updates]
+    Inventory --> Reports[Business-scoped reports]
+```
+
+The registration, password, menu, order, inventory, and simulated-provider paths have local regression coverage. Google sign-in, hosted mail, live provider callbacks/settlement, physical printers, and hosted WebSockets require external acceptance. The payment diagram is a code-flow summary, not a claim of live merchant approval.
+
+## Use-case actors
+
+```mermaid
+flowchart LR
+    Guest[Guest/customer] --> Browse[Browse published menu]
+    Guest --> Place[Place and track order]
+    Owner[Business owner] --> Configure[Manage business, locations and catalog]
+    Owner --> Collaborators[Invite collaborators and grant permissions]
+    Owner --> Merchant[Configure merchant payments]
+    Owner --> BusinessReports[View business reports]
+    Collaborator[Permission-scoped collaborator] --> StaffOrders[Manage authorized orders]
+    Collaborator --> StaffStock[Manage authorized inventory]
+    Station[Paired station device] --> StationQueue[Read queue and update allowed status]
+    Admin[Django platform administrator] --> DjangoAdmin[Use Django admin permissions]
+    Google[Google OIDC provider] --> GoogleSignIn[Authenticate or link identity]
+    PaymentProvider[Payment provider] --> Notify[Send signed payment notification]
+```
+
+Manager, Cashier, Kitchen, and Bar are not independent account roles. They map to explicit collaborator permissions, cashier workflows, or station kinds/capabilities. See [the access model](permissions.md).
 
 Django's session and CSRF middleware process browser actions. ASGI wraps Channels routes with origin validation, Django authentication and current-session checks. In debug, an ASGI static-file handler serves assets. In production, WhiteNoise serves collected static files. Uploaded assets use scoped application views.
 
